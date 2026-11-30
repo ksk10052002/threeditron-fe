@@ -11,7 +11,7 @@ const escapeHtml = (value: unknown) =>
 
 export async function POST(request: Request) {
   try {
-    const { email, paymentId, amount, shippingDetails, items } =
+    const { email, paymentId, amount, shippingDetails, items, orderNumber, trackingUrl } =
       await request.json();
     const deliveryAddress = shippingDetails
       ? [
@@ -83,6 +83,7 @@ export async function POST(request: Request) {
                 <h3 style="margin-top:0;color:#eab308;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">Order Summary</h3>
                 <table style="width:100%;font-size:13px;line-height:1.8;">
                   <tr><td style="color:#666;font-weight:bold;">Payment ID:</td><td>${escapeHtml(paymentId)}</td></tr>
+                  <tr><td style="color:#666;font-weight:bold;">Order number:</td><td>${escapeHtml(orderNumber || "Being generated")}</td></tr>
                   <tr><td style="color:#666;font-weight:bold;">Amount Paid:</td><td>₹${escapeHtml(amount)}</td></tr>
                   <tr><td style="color:#666;font-weight:bold;">Estimated delivery:</td><td>${estimatedDeliveryDate}</td></tr>
                   <tr><td style="color:#666;font-weight:bold;">Delivery to:</td><td>${escapeHtml(shippingDetails?.name || "Customer")}</td></tr>
@@ -90,6 +91,7 @@ export async function POST(request: Request) {
                   <tr><td style="color:#666;font-weight:bold;vertical-align:top;">Address:</td><td>${escapeHtml(deliveryAddress)}</td></tr>
                 </table>
               </div>
+              ${trackingUrl ? `<p style="text-align:center;margin:24px 0;"><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;background:#eab308;color:#000;padding:12px 18px;border-radius:8px;font-weight:bold;text-decoration:none;">Track your order</a></p>` : ""}
               <div style="background:#fff;border:1px solid #e2e8f0;padding:16px;border-radius:8px;margin:20px 0;">
                 <h3 style="margin-top:0;color:#eab308;border-bottom:1px solid #f1f5f9;padding-bottom:8px;">Items Purchased</h3>
                 <table style="width:100%;border-collapse:collapse;font-size:13px;">

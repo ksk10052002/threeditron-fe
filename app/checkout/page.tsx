@@ -105,6 +105,14 @@ export default function Checkout() {
         const verifyData = await verifyRes.json();
 
         if (verifyData.verified) {
+          let savedOrder: { orderNumber?: string; trackingUrl?: string } | null = null;
+          try {
+            const orderResponse = await fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: response.razorpay_payment_id, razorpayOrderId: response.razorpay_order_id, totalAmount: amountInPaise / 100, customerName: shippingDetails.name, customerPhone: shippingDetails.phone, shippingAddress: [shippingDetails.address, shippingDetails.city, shippingDetails.state, shippingDetails.pincode].filter(Boolean).join(", "), items: cartItems }) });
+            if (!orderResponse.ok) throw new Error("Unable to save order");
+            savedOrder = await orderResponse.json();
+          } catch {
+            toast.error("Payment succeeded, but we could not create your tracking record. Please contact support.");
+          }
           // Clear cart data after successful payment
           localStorage.removeItem("cartTotal");
           localStorage.removeItem("cartItems");
@@ -119,6 +127,8 @@ export default function Checkout() {
                 amount: amountInPaise / 100,
                 shippingDetails,
                 items: cartItems,
+                orderNumber: savedOrder?.orderNumber,
+                trackingUrl: savedOrder?.trackingUrl,
               }),
             });
           } catch {

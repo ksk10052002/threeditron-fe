@@ -1,9 +1,11 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { ArrowLeft, Play, Image as ImageIcon, Cpu, Clipboard, Check, HelpCircle, Wrench, Shield, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { projectsData } from "../data";
+import type { Project } from "../data";
+import { loadProjectCatalog } from "../catalog";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -11,7 +13,14 @@ interface PageProps {
 
 export default function ProjectDetailPage({ params }: PageProps) {
   const { id } = use(params);
-  const project = projectsData.find((p) => p.id === id);
+  const [project, setProject] = useState<Project | null>(() => projectsData.find((p) => p.id === id) ?? null);
+
+  useEffect(() => {
+    loadProjectCatalog().then((projects) => {
+      const found = projects.find((item) => item.id === id || item.slug === id);
+      if (found) setProject(found);
+    }).catch(() => undefined);
+  }, [id]);
 
   const [activeMedia, setActiveMedia] = useState<"video" | "image">("video");
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -75,7 +84,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
           </div>
 
           <Link
-            href={`/Contact_Us?project=${project.id}`}
+            href={`/Contact_Us?project=${project.slug ?? project.id}`}
             className="bg-yellow-500 text-black px-6 py-3 rounded-xl font-bold hover:bg-yellow-400 transition shadow-[0_0_20px_rgba(234,179,8,0.2)] whitespace-nowrap"
           >
             Request Custom Build
@@ -271,7 +280,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
           </p>
           <div className="flex justify-center gap-4">
             <Link
-              href={`/Contact_Us?project=${project.id}`}
+              href={`/Contact_Us?project=${project.slug ?? project.id}`}
               className="bg-yellow-500 text-black px-6 py-3 rounded-xl font-bold hover:bg-yellow-400 transition"
             >
               Order Fabricated Assembly

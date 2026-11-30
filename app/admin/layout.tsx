@@ -34,6 +34,7 @@ export default function AdminLayout({
         <nav>
           <a href="/admin">Dashboard</a>
           <Link href="/admin/products">Products</Link>
+          <Link href="/admin/projects">Projects</Link>
           <a href="/admin/orders">Orders</a>
           <a href="/admin/users">Users</a>
         </nav>

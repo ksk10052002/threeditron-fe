@@ -121,14 +121,23 @@ export default function Navbar() {
           ) : isAuthenticated ? (
             <>
               {isAdmin && (
-                <Link
-                  href="/admin/products"
-                  className="rounded-lg border border-yellow-500/60 px-3 py-2 font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
-                >
-                  Admin Products
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href="/admin/products"
+                    className="rounded-lg border border-yellow-500/60 px-3 py-2 font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
+                  >
+                    Products Admin
+                  </Link>
+                  <Link
+                    href="/admin/projects"
+                    className="rounded-lg border border-yellow-500/60 px-3 py-2 font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
+                  >
+                    Projects Admin
+                  </Link>
+                </div>
               )}
               <span className="text-yellow-500 font-medium">{displayName}</span>
+              <Link href="/my-orders" className="text-gray-300 hover:text-yellow-500 transition">My Orders</Link>
               <button
                 onClick={logout}
                 className="text-gray-400 hover:text-white transition"
@@ -173,16 +182,26 @@ export default function Navbar() {
           ) : isAuthenticated ? (
             <div className="mt-2 border-t border-yellow-500/20 px-3 pt-3">
               {isAdmin && (
-                <Link
-                  href="/admin/products"
-                  onClick={() => setIsMenuOpen(false)}
-                  className="mb-2 block rounded-lg border border-yellow-500/60 px-3 py-2 text-center text-sm font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
-                >
-                  Admin Products
-                </Link>
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  <Link
+                    href="/admin/products"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block rounded-lg border border-yellow-500/60 px-3 py-2 text-center text-sm font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
+                  >
+                    Products Admin
+                  </Link>
+                  <Link
+                    href="/admin/projects"
+                    onClick={() => setIsMenuOpen(false)}
+                    className="block rounded-lg border border-yellow-500/60 px-3 py-2 text-center text-sm font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
+                  >
+                    Projects Admin
+                  </Link>
+                </div>
               )}
               <div className="flex items-center justify-between">
                 <span className="font-medium text-yellow-500">{displayName}</span>
+                <Link href="/my-orders" onClick={() => setIsMenuOpen(false)} className="text-sm text-gray-300 hover:text-yellow-500">My Orders</Link>
                 <button
                   type="button"
                   onClick={() => {

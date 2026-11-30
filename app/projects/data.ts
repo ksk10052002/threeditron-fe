@@ -1,12 +1,13 @@
 export interface Project {
   id: string;
+  slug?: string;
   title: string;
   category: "iot" | "robotics" | "pcb" | "integrated";
   description: string;
   details: string;
   tech: string[];
   features: string[];
-  status: "Completed" | "Open Source" | "In Development";
+  status: "Completed" | "Open Source" | "In Development" | "Prototype Development";
   difficulty: "Beginner" | "Intermediate" | "Advanced";
   images: string[];
   video: string;

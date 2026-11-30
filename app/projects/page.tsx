@@ -1,16 +1,27 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cpu, Zap, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { projectsData } from "./data";
+import { loadProjectCatalog } from "./catalog";
 
 export default function ProjectsPage() {
   const [filter, setFilter] = useState<string>("all");
+  const [catalogProjects, setCatalogProjects] = useState(projectsData);
+
+  useEffect(() => {
+    loadProjectCatalog()
+      .then((projects) => setCatalogProjects([
+        ...projects,
+        ...projectsData.filter((fallback) => !projects.some((project) => project.id === fallback.id || project.slug === fallback.id)),
+      ]))
+      .catch(() => undefined);
+  }, []);
 
   const filteredProjects = filter === "all"
-    ? projectsData
-    : projectsData.filter((p) => p.category === filter);
+    ? catalogProjects
+    : catalogProjects.filter((p) => p.category === filter);
 
   return (
     <div className="min-h-screen bg-black text-white py-16 px-6 font-sans">
@@ -79,7 +90,7 @@ export default function ProjectsPage() {
 
                 {/* Cover/Thumbnail Image */}
                 {project.images && project.images[0] && (
-                  <Link href={`/projects/${project.id}`} className="block overflow-hidden rounded-xl mb-4 border border-zinc-900 aspect-video relative group-hover:border-yellow-500/20 transition-all duration-300">
+                  <Link href={`/projects/${project.slug ?? project.id}`} className="block overflow-hidden rounded-xl mb-4 border border-zinc-900 aspect-video relative group-hover:border-yellow-500/20 transition-all duration-300">
                     <img
                       src={project.images[0]}
                       alt={project.title}
@@ -89,7 +100,7 @@ export default function ProjectsPage() {
                 )}
 
                 {/* Title */}
-                <Link href={`/projects/${project.id}`}>
+                <Link href={`/projects/${project.slug ?? project.id}`}>
                   <h3 className="text-xl font-bold group-hover:text-yellow-500 transition-colors mb-2">
                     {project.title}
                   </h3>
@@ -131,7 +142,7 @@ export default function ProjectsPage() {
                   </span>
                   
                   <Link
-                    href={`/projects/${project.id}`}
+                    href={`/projects/${project.slug ?? project.id}`}
                     className="flex items-center gap-1.5 text-xs text-yellow-500 font-bold group-hover:translate-x-1 transition-transform"
                   >
                     <span>View Details</span>
