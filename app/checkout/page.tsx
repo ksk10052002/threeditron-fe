@@ -118,7 +118,7 @@ export default function Checkout() {
           localStorage.removeItem("cartItems");
           // Send order confirmation email
           try {
-            await fetch("/api/order/complete", {
+            const emailResponse = await fetch("/api/order/complete", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -131,9 +131,15 @@ export default function Checkout() {
                 trackingUrl: savedOrder?.trackingUrl,
               }),
             });
-          } catch {
-            console.error("Failed to send order confirmation email");
+            const emailResult = await emailResponse.json();
+            if (!emailResponse.ok || !emailResult.success || emailResult.emailStatus !== "Email Sent Successfully") {
+              throw new Error(emailResult.error || emailResult.emailStatus || "The order confirmation email could not be sent.");
+            }
+          } catch (error) {
+            console.error("Failed to send order confirmation email", error);
+            toast.error("Payment succeeded, but we could not send your order confirmation email. Please contact support with your payment ID.", { duration: 7000 });
           }
+          toast.success("Purchase confirmed! 🎉", { id: `purchase-${response.razorpay_payment_id}` });
           router.push("/checkout/success");
         } else {
           toast.error("Payment verification failed.");

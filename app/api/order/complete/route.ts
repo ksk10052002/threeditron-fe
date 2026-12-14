@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { officialContactEmail } from "@/lib/contact";
+
+export const runtime = "nodejs";
 
 const escapeHtml = (value: unknown) =>
   String(value ?? "")
@@ -13,6 +16,12 @@ export async function POST(request: Request) {
   try {
     const { email, paymentId, amount, shippingDetails, items, orderNumber, trackingUrl } =
       await request.json();
+    if (typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email)) {
+      return NextResponse.json({ success: false, error: "A valid customer email address is required." }, { status: 400 });
+    }
+    if (typeof paymentId !== "string" || !paymentId.trim()) {
+      return NextResponse.json({ success: false, error: "A payment ID is required." }, { status: 400 });
+    }
     const deliveryAddress = shippingDetails
       ? [
           shippingDetails.address,
@@ -51,25 +60,42 @@ export async function POST(request: Request) {
           .join("")
       : `<tr><td colspan="3" style="padding:8px 0;">Order items unavailable</td></tr>`;
 
-    const host = process.env.SMTP_HOST || "smtp.gmail.com";
-    const port = Number(process.env.SMTP_PORT || 587);
+    const host = process.env.SMTP_HOST || "smtp.hostinger.com";
+    const port = Number(process.env.SMTP_PORT || 465);
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
-    const adminEmail = process.env.CONTACT_EMAIL || "threeditron.1005@gmail.com";
+    const from = process.env.SMTP_FROM || `"Threeditron" <${user}>`;
 
-    let emailStatus = "Not Sent (SMTP config missing)";
-    if (user && pass && user !== "your_gmail_app_password") {
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        auth: { user, pass },
-      });
+    if (!user || !pass) {
+      console.error("Order confirmation email skipped: SMTP_USER or SMTP_PASS is not configured.");
+      return NextResponse.json(
+        { success: false, error: "Order email is not configured on this server." },
+        { status: 503 },
+      );
+    }
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure: port === 465,
+      auth: { user, pass },
+    });
 
       const clientMailOptions = {
-        from: `"THREEDITRON Support" <${user}>`,
+        from,
         to: email,
-        subject: "Order Confirmation – THREEDITRON 🎉",
+        replyTo: officialContactEmail,
+        subject: `Payment received — Order ${orderNumber || paymentId}`,
+        text: `Hello ${shippingDetails?.name || "there"},
+
+We received your payment of ₹${amount} for order ${orderNumber || paymentId}.
+
+Payment ID: ${paymentId}
+Estimated delivery: ${estimatedDeliveryDate}
+Delivery address: ${deliveryAddress}
+
+Thank you for choosing Threeditron.
+Need help? Reply to this email.`,
         html: `
           <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#111;border:1px solid #eab308;border-radius:12px;overflow:hidden;">
             <div style="background:#000;padding:20px;text-align:center;border-bottom:2px solid #eab308;">
@@ -108,19 +134,15 @@ export async function POST(request: Request) {
             </div>
             <div style="background:#000;color:#fff;padding:15px;text-align:center;font-size:11px;">
               <p style="margin:0;">© 2026 THREEDITRON. Sidhgora, Jamshedpur, JH, India.</p>
-              <p style="margin:5px 0 0;color:#eab308;">Phone: +91 7209827299 | Email: threeditron.1005@gmail.com</p>
+              <p style="margin:5px 0 0;color:#eab308;">Phone: +91 7209827299 | Email: ${officialContactEmail}</p>
             </div>
           </div>
         `,
       };
 
-      await transporter.sendMail(clientMailOptions);
-      emailStatus = "Email Sent Successfully";
-    } else {
-      console.warn("SMTP credentials missing; email not sent.");
-    }
+    await transporter.sendMail(clientMailOptions);
 
-    return NextResponse.json({ success: true, emailStatus });
+    return NextResponse.json({ success: true, emailStatus: "Email Sent Successfully" });
   } catch (error) {
     console.error("Order completion email error:", error);
     return NextResponse.json({ success: false, error: "Failed to send order confirmation email" }, { status: 500 });

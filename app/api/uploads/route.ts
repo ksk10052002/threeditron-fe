@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { officialContactEmail } from "@/lib/contact";
 
 // Helper function to resolve material name
 function getMaterialName(m: number | string): string {
@@ -108,12 +109,12 @@ export async function POST(request: Request) {
     const resolvedShipping = getShippingName(shipping);
 
     // 3. Setup Nodemailer Transporter
-    const host = process.env.SMTP_HOST || "smtp.gmail.com";
-    const port = Number(process.env.SMTP_PORT || 587);
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
-    const adminEmail =
-      process.env.CONTACT_EMAIL || "threeditron.1005@gmail.com";
+    const host = process.env.QUOTE_SMTP_HOST || process.env.SMTP_HOST || "smtp.hostinger.com";
+    const port = Number(process.env.QUOTE_SMTP_PORT || process.env.SMTP_PORT || 465);
+    const user = process.env.QUOTE_SMTP_USER || process.env.SMTP_USER;
+    const pass = process.env.QUOTE_SMTP_PASS || process.env.SMTP_PASS;
+    const from = process.env.QUOTE_SMTP_FROM || `"THREEDITRON" <${user}>`;
+    const adminEmail = process.env.CONTACT_EMAIL || officialContactEmail;
 
     let emailStatus = "Not Sent (SMTP config missing)";
 
@@ -127,8 +128,9 @@ export async function POST(request: Request) {
 
       // Email Body for Client
       const clientMailOptions = {
-        from: `"THREEDITRON Support" <${user}>`,
+        from,
         to: email,
+        replyTo: officialContactEmail,
         subject: "Confirmation: Your 3D Printing Quote Request Received! 🖨️",
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #111; border: 1px solid #eab308; border-radius: 12px; overflow: hidden;">
@@ -186,7 +188,7 @@ export async function POST(request: Request) {
             </div>
             <div style="background-color: #000; color: #fff; padding: 15px; text-align: center; font-size: 11px;">
               <p style="margin: 0;">© 2026 THREEDITRON. Sidhgora, Jamshedpur, JH, India.</p>
-              <p style="margin: 5px 0 0 0; color: #eab308;">Phone: +91 7209827299 | Email: threeditron.1005@gmail.com</p>
+              <p style="margin: 5px 0 0 0; color: #eab308;">Phone: +91 7209827299 | Email: ${officialContactEmail}</p>
             </div>
           </div>
         `,
@@ -194,7 +196,7 @@ export async function POST(request: Request) {
 
       // Email Body for Owner
       const adminMailOptions = {
-        from: `"THREEDITRON Quote System" <${user}>`,
+        from,
         to: adminEmail,
         subject: `NEW QUOTE REQUEST - ${name} (${phone}) 🖨️`,
         html: `

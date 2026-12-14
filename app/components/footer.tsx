@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { officialContactEmail } from "@/lib/contact";
 import {
   ArrowRight,
   Box,
@@ -135,11 +136,11 @@ export default function Footer() {
             <ul className="mt-5 space-y-3 text-sm text-zinc-300">
               <li>
                 <a
-                  href="mailto:threeditron.1005@gmail.com"
+                  href={`mailto:${officialContactEmail}`}
                   className="flex items-start gap-3 transition hover:text-yellow-400"
                 >
                   <Mail size={17} className="mt-0.5 shrink-0 text-yellow-400" />
-                  threeditron.1005@gmail.com
+                  {officialContactEmail}
                 </a>
               </li>
               <li>
