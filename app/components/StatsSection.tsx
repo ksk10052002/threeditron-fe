@@ -38,14 +38,9 @@ export default function StatsSection() {
             className="text-center"
           >
             <Image src={statImages[idx]} alt={item.label} width={80} height={80} className="mx-auto mb-2" />
-            <motion.span
-              initial={{ count: 0 }}
-              animate={{ count: item.value }}
-              transition={{ duration: 1.5, ease: "easeOut" }}
-              className="text-4xl font-bold text-[#F5B301]"
-            >
-              {"{{count}}"}
-            </motion.span>
+            <span className="text-4xl font-bold text-[#F5B301]">
+              {item.value}
+            </span>
             <p className="mt-2 text-lg text-gray-400">{item.label}</p>
           </motion.div>
         ))}

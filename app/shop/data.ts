@@ -29,7 +29,7 @@ export const productsData: Product[] = [
     id: "arduino-uno-r3", name: "Arduino Uno R3 (CH340G Compatible)", category: "microcontrollers", price: 499, rating: 4.7, stock: 18, image: ["/images/eletronics/uno-r3/img-1.webp",
       "/images/eletronics/uno-r3/img-2.webp",
       "/images/eletronics/uno-r3/img-3.webp",
-      "/images/eletronics/uno-r3/img-4.webp", ,], specs: ["ATmega328P MCU", "14 Digital I/O, 6 Analog Input", "5V Operating Voltage"]
+      "/images/eletronics/uno-r3/img-4.webp"], specs: ["ATmega328P MCU", "14 Digital I/O, 6 Analog Input", "5V Operating Voltage"]
   },
   {
     id: "dht22-sensor", name: "DHT22 Temperature & Humidity Sensor", category: "sensors", price: 120, rating: 4.6, stock: 40, image: ["/images/eletronics/dht22/img-1.webp",
@@ -38,7 +38,7 @@ export const productsData: Product[] = [
       "/images/eletronics/dht22/img-4.webp",], specs: ["High precision capacitive sensor", "3.3V to 6V input", "0-100% Humidity range"]
   },
   {
-    id: "nema17-stepper", name: "NEMA 17 Stepper Motor (4.2kg-cm)", category: "motors", price: 749, rating: 4.9, stock: 12, image: [" / images / eletronics / nema - 17 / img - 1.webp",
+    id: "nema17-stepper", name: "NEMA 17 Stepper Motor (4.2kg-cm)", category: "motors", price: 749, rating: 4.9, stock: 12, image: ["/images/eletronics/nema-17/img-1.webp",
       "/images/eletronics/nema-17/img-2.webp",
       "/images/eletronics/nema-17/img-3.webp",
       "/images/eletronics/nema-17/img-4.webp",], specs: ["1.8 deg Step Angle", "1.5A rated current", "4-lead wire connection"]

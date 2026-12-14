@@ -19,41 +19,28 @@ export default function ContactForm() {
     });
 
     const [error, setError] = useState("");
+    const [submitting, setSubmitting] = useState(false);
 
     const handleSubmit: SubmitEventHandler<HTMLFormElement> = async (e) => {
         e.preventDefault();
-        // // ✅ Validation
-        // if (!form.name || !form.email || !form.message) {
-        //   setError("Please fill all fields ⚠️");
-        //   return;
-        // }
-
-        // ✅ Email format check (basic)
-        const emailValid = /\S+@\S+\.\S+/.test(form.email);
-        if (!emailValid) {
-            setError("Enter a valid email ❌");
+        if (submitting) return;
+        const details = { name: form.name.trim(), email: form.email.trim(), message: form.message.trim() };
+        if (!details.name || !details.message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) {
+            setError("Enter your name, a valid email address, and a message.");
             return;
         }
-        axios
-            .post(`${process.env.NEXT_PUBLIC_API_URL}/contact`, form)
-            .then((response) => {
-                console.log(response.data.message);
-                toast.success("Message sent succesfully");
-            })
-            .catch((e) => {
-                console.log(e);
-                toast.error("Error ");
-            });
-        console.log(form.name);
-        console.log(form.email);
-        console.log(form.message);
 
-        // Reset form
-        setForm({
-            name: "",
-            email: "",
-            message: "",
-        });
+        setError("");
+        setSubmitting(true);
+        try {
+            await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/contact`, details, { timeout: 12_000 });
+            setForm({ name: "", email: "", message: "" });
+            toast.success("Message sent.");
+        } catch {
+            setError("We couldn’t send your message. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (
@@ -62,10 +49,12 @@ export default function ContactForm() {
                     className="space-y-6 border border-yellow-500/30 p-4 sm:p-8 rounded-xl"
                 >
                     {/* ERROR MESSAGE */}
-                    {error && <p className="text-red-500 text-sm">{error}</p>}
+                    {error && <p role="alert" className="text-red-500 text-sm">{error}</p>}
 
                     <input
                         type="text"
+                        aria-label="Your name"
+                        required
                         value={form.name}
                         placeholder="Your Name"
                         className="w-full p-3 rounded bg-gray-800 focus:outline-none"
@@ -74,6 +63,8 @@ export default function ContactForm() {
 
                     <input
                         type="email"
+                        aria-label="Your email"
+                        required
                         value={form.email}
                         placeholder="Your Email"
                         className="w-full p-3 rounded bg-gray-800 focus:outline-none"
@@ -81,6 +72,8 @@ export default function ContactForm() {
                     />
 
                     <textarea
+                        aria-label="Your message"
+                        required
                         value={form.message}
                         placeholder="Your Message"
                         rows={5}
@@ -90,13 +83,13 @@ export default function ContactForm() {
 
                     <button
                         type="submit"
-                        disabled={!form.name || !form.email || !form.message}
-                        className={`w-full py-3 rounded-lg font-bold ${!form.name || !form.email || !form.message
+                        disabled={submitting || !form.name || !form.email || !form.message}
+                        className={`w-full py-3 rounded-lg font-bold ${submitting || !form.name || !form.email || !form.message
                             ? "bg-gray-600 cursor-not-allowed"
                             : "bg-yellow-500 hover:bg-yellow-400 text-black"
                             }`}
                     >
-                        Send Message
+                        {submitting ? "Sending…" : "Send Message"}
                     </button>
         </form>
     );

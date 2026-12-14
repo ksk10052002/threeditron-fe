@@ -126,8 +126,16 @@ export default {
       const orderNumber = url.searchParams.get("orderNumber")?.trim();
       const token = url.searchParams.get("token")?.trim();
       if (!orderNumber || !token) return json({ error: "Order details are required." }, 400);
-      const order = await env.DB.prepare("SELECT * FROM orders WHERE order_number = ? AND tracking_token = ?").bind(orderNumber, token).first();
-      return order ? json(mapOrder(order)) : json({ error: "Order not found." }, 404);
+      const order = await env.DB.prepare("SELECT order_number, status, courier_name, tracking_number, tracking_url, estimated_delivery FROM orders WHERE order_number = ? AND tracking_token = ?").bind(orderNumber, token).first();
+      if (!order) return json({ error: "Order not found." }, 404);
+      return json({
+        orderNumber: order.order_number,
+        status: order.status,
+        courierName: order.courier_name,
+        trackingNumber: order.tracking_number,
+        trackingUrl: typeof order.tracking_url === "string" && /^https:\/\//i.test(order.tracking_url) ? order.tracking_url : null,
+        estimatedDelivery: order.estimated_delivery,
+      });
     }
     if (url.pathname === "/admin/orders" && request.method === "GET") {
       if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);

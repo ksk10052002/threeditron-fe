@@ -13,5 +13,6 @@ export async function catalogRequest(path: string, init: RequestInit = {}) {
     ...init,
     headers,
     cache: "no-store",
+    signal: init.signal ?? AbortSignal.timeout(10_000),
   });
 }

@@ -21,6 +21,7 @@ export async function getAuthenticatedUser(cookieHeader: string | null) {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/me`, {
       headers: { Cookie: cookieHeader },
       cache: "no-store",
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (!response.ok) return null;

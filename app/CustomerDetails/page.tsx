@@ -69,41 +69,33 @@ const CustomerDetails = () => {
   } = stlDetailsStore();
 
   const uploadToR2 = async (file: File) => {
-    console.log("uploadToR2 started");
-    try {
-      const presignResponse = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/uploads/presign`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            fileName: file.name,
-            fileType: file.type || "application/sla",
-          }),
-        },
-      );
-
-      const presignData = await presignResponse.json();
-
-      const uploadResponse = await fetch(presignData.uploadUrl, {
-        method: "PUT",
+    const presignResponse = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL}/api/uploads/presign`,
+      {
+        method: "POST",
         headers: {
-          "Content-Type": file.type || "application/sla",
+          "Content-Type": "application/json",
         },
-        body: file,
-      });
+        body: JSON.stringify({
+          fileName: file.name,
+          fileType: file.type || "application/sla",
+        }),
+      },
+    );
 
-      if (!uploadResponse.ok) {
-        throw new Error("Upload failed");
-      }
-      console.log("R2 Upload Success", presignData);
-      return { fileKey: presignData.key, fileName: file.name };
-    } catch (err) {
-      console.log("Upload Error:", err);
-      return { fileKey: `stl-${Date.now()}-${file.name}`, fileName: file.name };
-    }
+    if (!presignResponse.ok) throw new Error("Upload could not be prepared.");
+    const presignData = await presignResponse.json();
+
+    const uploadResponse = await fetch(presignData.uploadUrl, {
+      method: "PUT",
+      headers: {
+        "Content-Type": file.type || "application/sla",
+      },
+      body: file,
+    });
+
+    if (!uploadResponse.ok) throw new Error("Upload failed");
+    return { fileKey: presignData.key, fileName: file.name };
   };
 
   const handleChange = (
@@ -135,7 +127,6 @@ const CustomerDetails = () => {
       }
 
       // Send post request to Next.js API route handler locally
-      console.log("running api confirm api call");
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/api/uploads/confirm`,
         {
@@ -166,24 +157,14 @@ const CustomerDetails = () => {
         },
       );
       const result = await response.json();
-      // const result = { success: true, message: "success", quoteId: "temp" }
-      console.log(
-        "confirm api call completed: ",
-        result?.message,
-        result?.quoteId,
-      );
-
-      if (result.success) {
+      if (response.ok && result.success) {
         setSubmissionSuccess(true);
       } else {
         alert("Failed to submit quotation. Please try again.");
       }
-      console.log("run mc");
-    } catch (err) {
-      console.error(err);
-      alert("Something went wrong during submission.");
+    } catch {
+      alert("We couldn’t upload your design or submit the quote. Please try again.");
     } finally {
-      console.log("Submission completed");
       setIsSubmitting(false);
     }
   };
