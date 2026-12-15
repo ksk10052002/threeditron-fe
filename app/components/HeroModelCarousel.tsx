@@ -1,24 +1,33 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 const Scene = dynamic(() => import("./HeroFigureCanvas"), { ssr: false });
 
 const models = [
   { name: "Articulated Dragon", url: "/hero-figure.glb" },
   { name: "Alex Figurine", url: "/ip-minecraft__alex__real__sexy.glb" },
-  { name: "Queen’s Throne", url: "/queens_throne_elegance.glb" },
-  { name: "Sculpted Portrait", url: "/beauty_woman.glb" },
+  { name: "Jiraya Sensai", url: "/jiraiya_free_fire_skin_original_rig.glb" },
+  { name: "90's Cars", url: "/04dtwkw5.glb" },
 ];
 
 const slideDuration = 8000;
 const buttonClass = "grid size-10 shrink-0 place-items-center rounded-full border border-white/15 text-zinc-100 transition hover:border-yellow-500/60 hover:text-yellow-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-400";
+const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
+
+function subscribeToReducedMotion(callback: () => void) {
+  const media = window.matchMedia(reducedMotionQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+const getReducedMotion = () => window.matchMedia(reducedMotionQuery).matches;
+const getServerReducedMotion = () => false;
 
 export default function HeroModelCarousel({ enabled }: { enabled: boolean }) {
-  const reducedMotion = useReducedMotion();
+  const reducedMotion = useSyncExternalStore(subscribeToReducedMotion, getReducedMotion, getServerReducedMotion);
   const [slide, setSlide] = useState<{ index: number; status: "loading" | "ready" | "unavailable" }>({ index: 0, status: "loading" });
   const [playing, setPlaying] = useState<boolean>();
   const [hovering, setHovering] = useState(false);
@@ -68,7 +77,7 @@ export default function HeroModelCarousel({ enabled }: { enabled: boolean }) {
           <Scene
             modelUrl={model.url}
             modelName={model.name}
-            spinning={!interacting}
+            spinning={autoplay && !interacting}
             onStatus={updateStatus}
             onInteractionStart={() => setInteracting(true)}
             onInteractionEnd={() => {
