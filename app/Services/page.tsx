@@ -1,6 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Box, CheckCircle2, ClipboardCheck, Cpu, Factory, FileSearch, Layers3, Printer, Sparkles } from "lucide-react";
+import { siteFeatures } from "@/lib/site-features";
+
+export const metadata = { title: "3D printing services", alternates: { canonical: "/Services" } };
 
 const services = [
   { icon: Printer, title: "Precision 3D Printing", description: "Bring production-ready parts to life with crisp detail, reliable tolerances, and a finish made to impress.", points: ["FDM and resin printing", "PLA, PETG, ABS and more", "Fast nationwide delivery"] },
@@ -16,6 +19,8 @@ const process = [
 ];
 
 export default function Services() {
+  const features = siteFeatures();
+  const quoting = features.stlUploads && features.quotes;
   return (
     <main className="overflow-hidden bg-black text-white">
       <section className="relative isolate border-b border-yellow-500/15">
@@ -30,7 +35,7 @@ export default function Services() {
             <h1 className="text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">Build better. <span className="text-yellow-500">Print without limits.</span></h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-gray-300 sm:text-lg">Whether you need one polished prototype or a dependable production run, THREEDITRON turns digital ideas into high-quality physical parts.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/Stl" className="inline-flex items-center gap-2 rounded-xl bg-yellow-500 px-5 py-3 font-bold text-black transition hover:bg-yellow-400 hover:shadow-[0_0_25px_rgba(234,179,8,0.35)]">Get an instant quote <ArrowRight size={18} /></Link>
+              {quoting && <Link href="/Stl" className="inline-flex items-center gap-2 rounded-xl bg-yellow-500 px-5 py-3 font-bold text-black transition hover:bg-yellow-400 hover:shadow-[0_0_25px_rgba(234,179,8,0.35)]">Request an STL estimate <ArrowRight size={18} /></Link>}
               <Link href="/Contact_Us" className="inline-flex items-center gap-2 rounded-xl border border-yellow-500/50 px-5 py-3 font-bold text-yellow-500 transition hover:bg-yellow-500 hover:text-black">Talk to an expert</Link>
             </div>
           </div>
@@ -66,7 +71,7 @@ export default function Services() {
       <section className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-24">
         <div className="rounded-3xl border border-yellow-500/30 bg-[linear-gradient(120deg,rgba(234,179,8,0.18),rgba(24,24,27,0.95)_45%)] px-6 py-12 text-center sm:px-12">
           <h2 className="text-3xl font-black sm:text-4xl">Ready to make it real?</h2><p className="mx-auto mt-4 max-w-xl leading-7 text-gray-300">Upload your file for an instant estimate, or get in touch for a custom project.</p>
-          <Link href="/Stl" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-yellow-500 px-6 py-3 font-bold text-black transition hover:bg-yellow-400">Start your print <ArrowRight size={18} /></Link>
+          <Link href={quoting ? "/Stl" : "/Contact_Us"} className="mt-7 inline-flex items-center gap-2 rounded-xl bg-yellow-500 px-6 py-3 font-bold text-black transition hover:bg-yellow-400">{quoting ? "Start your print" : "Discuss your project"} <ArrowRight size={18} /></Link>
         </div>
       </section>
     </main>

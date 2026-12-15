@@ -1,12 +1,15 @@
-import Image from "next/image";
+import type { Metadata } from "next";
 import Hero from "./components/hero";
 import ProductCarousel from "./components/ProductCarousel";
+import { bundledCatalogue } from "./shop/bundled-catalogue";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default function Home() {
   return (
     <>
       <Hero />
-      <ProductCarousel />
+      <ProductCarousel bundledProducts={bundledCatalogue()} />
     </>
 
     /*<div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">

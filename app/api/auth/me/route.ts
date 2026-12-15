@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(request: NextRequest) {
-  console.log("Auth backend URL:", process.env.NEXT_PUBLIC_API_URL);
+  if (!request.cookies.has("accessToken")) {
+    return NextResponse.json({ message: "Authentication required." }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/me`, {
       headers: {
         Cookie: request.headers.get("cookie") ?? "",
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
 
     const responseBody = await response.text();

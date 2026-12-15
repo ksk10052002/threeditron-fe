@@ -9,6 +9,9 @@ const nextConfig: NextConfig = {
       "/CustomerDetails",
       "/login",
       "/signup",
+      "/forgot-password",
+      "/reset-password",
+      "/verify-email",
       "/track-order",
       "/api/orders/track",
     ];

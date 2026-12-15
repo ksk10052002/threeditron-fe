@@ -1,28 +1,23 @@
-import React from "react";
 import Buttons from "./Buttons";
+import { siteFeatures } from "@/lib/site-features";
 
 const Socials = () => {
+  const features = siteFeatures();
+  const phone = process.env.BUSINESS_SUPPORT_PHONE?.trim();
   return (
-    <div className="reative">
-      <div className="fixed top-[50%] flex-col z-50">
+    <nav aria-label="Social and contact links" className="fixed top-1/2 left-0 z-50 flex flex-col">
+      {features.whatsapp && (
         <Buttons
-          href="https://wa.me/917209827299"
+          href={`https://wa.me/${features.whatsappNumber}`}
           image="/whatsapp.png"
-          alt="whatsapp"
+          alt="WhatsApp enquiries"
         />
-        <Buttons
-          href="https://www.instagram.com/3dit.ron/"
-          image="/instagram.png"
-          alt="instagram"
-        />
-        <Buttons href="tel:+917209827299" image="/mobile.png" alt="facebook" />
-        {/* <Buttons
-          href="https://www.twitter.com/"
-          image="/twitter.png"
-          alt="twitter"
-        /> */}
-      </div>
-    </div>
+      )}
+      <Buttons href="https://www.instagram.com/3dit.ron/" image="/instagram.png" alt="Instagram" />
+      {phone && /^\+?[0-9]{8,15}$/.test(phone) && (
+        <Buttons href={`tel:${phone}`} image="/mobile.png" alt="Call Threeditron" />
+      )}
+    </nav>
   );
 };
 

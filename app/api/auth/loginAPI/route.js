@@ -1,23 +1,12 @@
 import { NextResponse } from "next/server";
-
-function makeCookieLocalToThisSite(cookie, requestUrl) {
-  const isHttps = new URL(requestUrl).protocol === "https:";
-  let result = cookie.replace(/;\s*Domain=[^;]*/gi, "");
-
-  // A Secure cookie cannot be sent by http://localhost during development.
-  // Keep it Secure in production, where the request is HTTPS.
-  if (!isHttps) {
-    result = result
-      .replace(/;\s*Secure/gi, "")
-      .replace(/;\s*SameSite=None/gi, "; SameSite=Lax");
-  }
-
-  return result;
-}
+import { siteFeatures } from "@/lib/site-features";
+import { authCookieForRequest } from "@/lib/auth-cookie";
+import { readRequestText, sameOrigin } from "@/lib/checkout-server";
 
 export async function POST(req) {
+  if (!sameOrigin(req)) return NextResponse.json({ message: "Request origin is not allowed." }, { status: 403 });
   try {
-    const { email, password } = await req.json();
+    const { email, password } = JSON.parse((await readRequestText(req, 4000)).toString("utf8")) ?? {};
     if (!email || !password) {
       return NextResponse.json(
         { message: "Email and password are required" },
@@ -32,6 +21,7 @@ export async function POST(req) {
           "Content-Type": "application/json",
         },
         credentials: "include",
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           email,
           password,
@@ -41,8 +31,6 @@ export async function POST(req) {
     if (!response.ok) {
       const errorData = await response.json();
 
-      console.log("Backend error:", errorData);
-
       return NextResponse.json(
         { message: errorData.message },
         { status: response.status },
@@ -50,20 +38,24 @@ export async function POST(req) {
     }
     const cookies = response.headers.getSetCookie();
     const data = await response.json();
+    if (!siteFeatures().customerLogin && data.user?.role?.toLowerCase() !== "admin") {
+      return NextResponse.json({ message: "Customer login is unavailable." }, { status: 403 });
+    }
     const nextResponse = NextResponse.json({ data }, { status: 200 });
     for (const cookie of cookies) {
       nextResponse.headers.append(
         "Set-Cookie",
-        makeCookieLocalToThisSite(cookie, req.url),
+        authCookieForRequest(cookie, req.url),
       );
     }
     return nextResponse;
   } catch (error) {
-    return NextResponse.json(
-      {
-        message: error instanceof Error ? error.message : error.toString(),
-      },
-      { status: 500 },
-    );
+    if (error instanceof RangeError) {
+      return NextResponse.json({ message: "Login request is too large." }, { status: 413 });
+    }
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ message: "Unable to read the login request or response." }, { status: 400 });
+    }
+    return NextResponse.json({ message: "The sign-in service is unavailable. Please try again shortly." }, { status: 503 });
   }
 }

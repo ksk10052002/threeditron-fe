@@ -3,21 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Cpu, Star } from "lucide-react";
-import { useRef, useState } from "react";
-import { Product, ProductCategory, productsData } from "../shop/data";
-
-const printedProducts = productsData.filter(
-  (product) => product.category === "designs",
-);
-const electronicsProducts = productsData.filter(
-  (product) => product.category !== "designs",
-);
-
-// Lead the home-page Popular carousel with 3D-printed products, then show electronics.
-const featuredProducts = [...printedProducts.slice(0, 4), ...electronicsProducts].slice(
-  0,
-  10,
-);
+import { useEffect, useRef, useState } from "react";
+import type { Product, ProductCategory } from "../shop/data";
+import { loadCatalog, withBundledProducts } from "../shop/catalog";
 
 const categories: { id: "all" | ProductCategory; label: string }[] = [
   { id: "all", label: "Popular" },
@@ -28,9 +16,6 @@ const categories: { id: "all" | ProductCategory; label: string }[] = [
   { id: "filaments", label: "Filaments" },
 ];
 
-const getProductImage = (images: string[]) =>
-  images.find((image) => image.startsWith("/"));
-
 function ProductCard({
   product,
   duplicate = false,
@@ -38,7 +23,7 @@ function ProductCard({
   product: Product;
   duplicate?: boolean;
 }) {
-  const image = getProductImage(product.image);
+  const image = product.image[0];
   const cardClassName =
     "group w-[220px] shrink-0 overflow-hidden rounded-2xl border border-yellow-500/15 bg-black transition duration-300 hover:-translate-y-1 hover:border-yellow-500/60 hover:shadow-[0_12px_35px_rgba(234,179,8,0.12)] sm:w-[250px]";
 
@@ -48,6 +33,7 @@ function ProductCard({
         {image ? (
           <Image
             src={image}
+            unoptimized={image.startsWith("https://")}
             alt={product.name}
             fill
             sizes="250px"
@@ -97,7 +83,14 @@ function ProductCard({
   );
 }
 
-export default function ProductCarousel() {
+export default function ProductCarousel({ bundledProducts }: { bundledProducts: Product[] }) {
+  const [published, setPublished] = useState<Product[]>([]);
+  useEffect(() => {
+    let disposed = false;
+    loadCatalog().then((data) => { if (!disposed) setPublished(data); }).catch(() => {});
+    return () => { disposed = true; };
+  }, []);
+  const products = withBundledProducts(published, bundledProducts);
   const [activeCategory, setActiveCategory] = useState<"all" | ProductCategory>(
     "all",
   );
@@ -105,8 +98,9 @@ export default function ProductCarousel() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const productsToDisplay =
     activeCategory === "all"
-      ? featuredProducts
-      : productsData.filter((product) => product.category === activeCategory);
+      ? [...products.filter((product) => product.category === "designs").slice(0, 4),
+          ...products.filter((product) => product.category !== "designs")].slice(0, 10)
+      : products.filter((product) => product.category === activeCategory);
 
   const scrollCarousel = (direction: "previous" | "next") => {
     setIsManualNavigation(true);

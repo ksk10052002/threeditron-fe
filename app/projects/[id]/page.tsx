@@ -1,7 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { use, useEffect, useState } from "react";
-import { ArrowLeft, Play, Image as ImageIcon, Cpu, Clipboard, Check, HelpCircle, Wrench, Shield, ExternalLink } from "lucide-react";
+import { ArrowLeft, Play, Image as ImageIcon, Cpu, Clipboard, Check, HelpCircle, Wrench, Shield } from "lucide-react";
 import Link from "next/link";
 import { projectsData } from "../data";
 import type { Project } from "../data";
@@ -110,7 +111,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
                   playsInline
                 />
               ) : (
-                <img
+                <Image width={640} height={480} unoptimized
                   src={project.images[selectedImageIndex]}
                   alt={project.title}
                   className="w-full h-full object-contain bg-white"
@@ -159,7 +160,7 @@ export default function ProjectDetailPage({ params }: PageProps) {
                       : "border-transparent opacity-60 hover:opacity-100"
                       }`}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <Image width={640} height={480} unoptimized src={img} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
               </div>

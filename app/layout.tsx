@@ -4,15 +4,17 @@ import { Toaster } from "react-hot-toast";
 import Navbar from "./components/navbar";
 import Footer from "./components/footer";
 import Socials from "./components/Socials/page";
+import type { Metadata } from "next";
+import { SiteFeaturesProvider } from "./context/SiteFeaturesContext";
+import { siteFeatures } from "@/lib/site-features";
 
 // export const metadata: Metadata = {
 //   title: "THREEDITRON | 3D Printing Services",
 //   description: "Professional 3D Printing, Prototyping and Engineering Solutions.",
 // };
 
-import Script from "next/script";
-
-export const metadata = {
+export const metadata: Metadata = {
+  metadataBase: new URL("https://www.threeditron.com"),
   title: {
     default: "THREEDITRON | Online 3D Printing Services in India",
     template: "%s | THREEDITRON",
@@ -42,13 +44,7 @@ export const metadata = {
 
     description: "Professional 3D Printing and Rapid Prototyping Solutions.",
 
-    url: "https://threeditron.com",
-    alternates: {
-      canonical: "https://threeditron.com",
-    },
-
     siteName: "THREEDITRON",
-    metadataBase: new URL("https://threeditron.com"),
 
     images: [
       {
@@ -57,13 +53,6 @@ export const metadata = {
         height: 630,
       },
     ],
-    authors: [
-      {
-        name: "THREEDITRON",
-      },
-    ],
-    creator: "THREEDITRON",
-    publisher: "THREEDITRON",
 
     locale: "en_IN",
     type: "website",
@@ -98,11 +87,6 @@ export default function RootLayout({
           <html lang="en">
             <head> */}
 
-          <Script
-            src="https://checkout.razorpay.com/v1/checkout.js"
-            strategy="afterInteractive"
-          />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
           <script
             type="application/ld+json"
             dangerouslySetInnerHTML={{
@@ -110,24 +94,23 @@ export default function RootLayout({
                 "@context": "https://schema.org",
                 "@type": "LocalBusiness",
                 name: "THREEDITRON",
-                url: "https://threeditron.com",
-                logo: "https://threeditron.com/images/main-logo.png",
-                telephone: "+917209827299",
+                url: "https://www.threeditron.com",
+                logo: "https://www.threeditron.com/images/main-logo.png",
                 address: {
                   "@type": "PostalAddress",
                   addressCountry: "IN",
                   addressLocality: "Jamshedpur",
                   addressRegion: "Jharkhand",
-                  // "@type": "831003, shop no. 158, Krishna road, near T.O.P, Sidhgora, Jamshedpur, Jharkhand",
+                  postalCode: "831009",
                   streetAddress:
-                    "shop no. 158, Krishna road, near T.O.P, Sidhgora",
-                  postalCode: "831003",
+                    "Ground Floor, House No. 158, Gandhi Nagar, 10 No. Basti, near T.O.P Sidhgora, Krishna Road",
                 },
               }),
             }}
           />
         </head>
         <body className="antialiased bg-white">
+          <SiteFeaturesProvider features={siteFeatures()}>
           <Navbar />
           <Toaster
             position="top-center"
@@ -146,6 +129,7 @@ export default function RootLayout({
           </main>
 
           <Footer />
+          </SiteFeaturesProvider>
         </body>
       </html>
     </AuthProvider>

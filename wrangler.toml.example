@@ -1,0 +1,20 @@
+name = "threeditron-catalog-staging"
+main = "catalog-worker.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+FEATURE_CHECKOUT = "false"
+FEATURE_PAYMENTS = "false"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "threeditron-catalog-staging"
+database_id = ""
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "threeditron-product-images"
+bucket_name = "threeditron-catalog-images-staging"
+
+[triggers]
+crons = ["*/5 * * * *"]

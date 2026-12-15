@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Cpu, Zap, ArrowRight } from "lucide-react";
 import Link from "next/link";
@@ -91,7 +92,7 @@ export default function ProjectsPage() {
                 {/* Cover/Thumbnail Image */}
                 {project.images && project.images[0] && (
                   <Link href={`/projects/${project.slug ?? project.id}`} className="block overflow-hidden rounded-xl mb-4 border border-zinc-900 aspect-video relative group-hover:border-yellow-500/20 transition-all duration-300">
-                    <img
+                    <Image width={640} height={480} unoptimized
                       src={project.images[0]}
                       alt={project.title}
                       className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-500"

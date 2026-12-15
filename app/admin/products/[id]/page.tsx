@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -136,7 +137,7 @@ export default function EditProductPage() {
               <label className="mb-2 block text-sm font-medium text-zinc-300">Product images</label>
               <input type="file" accept="image/*" multiple disabled={isUploading} onChange={(event) => void uploadImages(event.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black disabled:opacity-60" />
               {isUploading && <p className="mt-2 text-xs text-zinc-400">Uploading images…</p>}
-              {(product.images?.length ?? 0) > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{product.images?.map((url) => <div key={url} className="relative"><img src={url} alt="Product preview" className="h-20 w-full rounded object-cover" /><button type="button" onClick={() => updateProduct("images", (product.images ?? []).filter((image) => image !== url))} className="absolute right-1 top-1 rounded bg-black/80 px-1.5 py-0.5 text-xs text-white">×</button></div>)}</div>}
+              {(product.images?.length ?? 0) > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{product.images?.map((url) => <div key={url} className="relative"><Image width={640} height={480} unoptimized src={url} alt="Product preview" className="h-20 w-full rounded object-cover" /><button type="button" onClick={() => updateProduct("images", (product.images ?? []).filter((image) => image !== url))} className="absolute right-1 top-1 rounded bg-black/80 px-1.5 py-0.5 text-xs text-white">×</button></div>)}</div>}
             </div>
             <label className="flex items-center gap-2 text-sm text-zinc-300">
               <input type="checkbox" checked={product.isPublished ?? true} onChange={(event) => updateProduct("isPublished", event.target.checked)} className="accent-yellow-500" />

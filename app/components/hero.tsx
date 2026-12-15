@@ -1,60 +1,29 @@
 "use client";
-
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, useGLTF } from "@react-three/drei";
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import { motion, useReducedMotion } from "framer-motion";
-import { Box3, Vector3, type Group } from "three";
-import axios from "axios";
+import { useEffect, useRef, useState } from "react";
 import SplitFlapText from "../component/SplitFlapText";
-
-const heroFigureUrl = "/hero-figure.glb";
-
-function HeroFigure({ spinning }: { spinning: boolean }) {
-  const figure = useRef<Group>(null);
-  const { scene } = useGLTF(heroFigureUrl, false, false);
-  const { offset, scale } = useMemo(() => {
-    const bounds = new Box3().setFromObject(scene, true);
-    const size = bounds.getSize(new Vector3());
-
-    return {
-      offset: bounds.getCenter(new Vector3()).negate(),
-      scale: 68 / Math.max(size.y, Math.hypot(size.x, size.z)),
-    };
-  }, [scene]);
-
-  useFrame((_, delta) => {
-    if (spinning && figure.current) {
-      figure.current.rotation.y += Math.min(delta, 0.05) * 0.3;
-    }
-  });
-
-  return (
-    <group ref={figure} rotation={[0, -0.32, 0]} scale={scale}>
-      <group position={offset}>
-        <primitive object={scene} />
-      </group>
-    </group>
-  );
-}
+import { useSiteFeatures } from "@/app/context/SiteFeaturesContext";
+import HeroModelCarousel from "./HeroModelCarousel";
 
 const Hero = () => {
-  const reduceMotion = useReducedMotion();
-
+  const { stlUploads, quotes } = useSiteFeatures();
+  const instantQuotes = stlUploads && quotes;
+  const figure = useRef<HTMLDivElement>(null);
+  const [showFigure, setShowFigure] = useState(false);
   useEffect(() => {
-    axios
-      .get(`${process.env.NEXT_PUBLIC_API_URL}/wakeup`)
-      .then((response) => console.log(response.data))
-      .catch((err) => {
-        console.log("Axios error", err);
-        console.log("Unable to wake server from client side");
-      });
+    const target = figure.current;
+    if (!target) return;
+    let timer = 0;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      timer = window.setTimeout(() => setShowFigure(true), 1300);
+    }, { rootMargin: "120px" });
+    observer.observe(target);
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
   }, []);
+
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: "easeOut" }}
+    <section
       className="min-h-full w-full bg-[#09090b] text-white [--hero-glow-position:50%_78%] md:[--hero-glow-position:76%_55%]"
       style={{
         backgroundImage:
@@ -90,16 +59,17 @@ const Hero = () => {
 
           <p className="text-gray-400 mt-6 text-lg">
             From functional prototypes to display pieces, we print to your
-            specifications. Upload your STL file and choose a material to see
-            your price estimate instantly.
+            specifications. {instantQuotes
+              ? "Upload your STL file and choose a material for an instant estimate."
+              : "Tell us about your project and we’ll help you choose a material and finish."}
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mt-8">
             <a
-              href="/Stl"
+              href={instantQuotes ? "/Stl" : "/Contact_Us"}
               className="bg-yellow-500 text-black px-6 py-3 rounded-lg font-bold hover:bg-yellow-400 text-center"
             >
-              Get an Instant Quote
+              {instantQuotes ? "Get an Instant Quote" : "Discuss Your Project"}
             </a>
 
             <a
@@ -112,25 +82,11 @@ const Hero = () => {
         </div>
 
         {/* RIGHT 3D MODEL */}
-        <div className="h-[250px]">
-          <Canvas
-            aria-label="Interactive 3D model of a green dragon"
-            camera={{ position: [0, 9, 104], fov: 48 }}
-            frameloop={reduceMotion ? "demand" : "always"}
-          >
-            <hemisphereLight args={["#ffffff", "#373044", 1.4]} />
-            <directionalLight position={[-45, 60, 70]} intensity={2.1} />
-            <directionalLight position={[55, -20, 35]} color="#c4d9ff" intensity={1} />
-
-            <Suspense fallback={null}>
-              <HeroFigure spinning={!reduceMotion} />
-            </Suspense>
-
-            <OrbitControls enableZoom={false} enablePan={false} />
-          </Canvas>
+        <div ref={figure} className="min-w-0">
+          <HeroModelCarousel enabled={showFigure} />
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 };
 export default Hero;

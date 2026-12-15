@@ -2,8 +2,8 @@
 
 import { Canvas, useLoader } from "@react-three/fiber";
 import { OrbitControls, Grid, Text, TransformControls } from "@react-three/drei";
-import { STLLoader } from "three-stdlib";
-import { useRef, useEffect, useState, useMemo } from "react";
+import { STLLoader, type OrbitControls as OrbitControlsImpl, type TransformControls as TransformControlsImpl } from "three-stdlib";
+import { Suspense, useRef, useEffect, useMemo, type RefObject } from "react";
 
 import * as THREE from "three";
 
@@ -23,8 +23,19 @@ function calculateVolume(geometry: THREE.BufferGeometry) {
 }
 
 
-function Model({ url, color, onVolume, onDimensions, meshRef }: any) {
-  const originalGeometry = useLoader(STLLoader, url) as THREE.BufferGeometry;
+type Dimensions = { x: number; y: number; z: number };
+type ViewerProps = {
+  fileUrl: string;
+  color?: string | number;
+  onVolume?: (volume: number) => void;
+  onDimensions?: (dimensions: Dimensions) => void;
+};
+
+function Model({ fileUrl, color, onVolume, onDimensions, meshRef, controlsRef }: ViewerProps & {
+  meshRef: RefObject<THREE.Mesh | null>;
+  controlsRef: RefObject<OrbitControlsImpl | null>;
+}) {
+  const originalGeometry = useLoader(STLLoader, fileUrl);
 
   const { geometry, size, scale } = useMemo(() => {
     // Clone original geometry to avoid modifying useLoader cache and to allow re-renders
@@ -41,7 +52,7 @@ function Model({ url, color, onVolume, onDimensions, meshRef }: any) {
     box.getSize(sizeVec);
     box.getCenter(centre);
 
-    const scaleVal = 60 / Math.max(sizeVec.x, sizeVec.y, sizeVec.z);
+    const scaleVal = 66 / (Math.max(sizeVec.x, sizeVec.y, sizeVec.z) || 1);
 
     // Center geometry horizontally and set the bottom to Y = 0
     geo.translate(-centre.x, -box.min.y, -centre.z);
@@ -52,6 +63,16 @@ function Model({ url, color, onVolume, onDimensions, meshRef }: any) {
       scale: scaleVal,
     };
   }, [originalGeometry]);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+
+    controls.target.set(0, size.y * scale / 2, 0);
+    controls.minDistance = Math.max(44, size.length() * scale / 2 + 2);
+    controls.update();
+    controls.saveState();
+  }, [controlsRef, scale, size]);
 
   useEffect(() => {
     // Send dimensions mapping back to original STL coordinates (X is X, Y is size.z, Z is size.y)
@@ -68,7 +89,9 @@ function Model({ url, color, onVolume, onDimensions, meshRef }: any) {
       const volume = calculateVolume(geometry);
       onVolume(volume);
     }
-  }, []);
+  }, [geometry, onDimensions, onVolume, size]);
+
+  useEffect(() => () => geometry.dispose(), [geometry]);
 
   return (
     <mesh ref={meshRef} geometry={geometry} scale={scale}>
@@ -81,15 +104,12 @@ function Model({ url, color, onVolume, onDimensions, meshRef }: any) {
 }
 
 
-export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: any) {
+export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: ViewerProps) {
 
   const containerRef = useRef(null);
-  const controlsRef = useRef<any>(null);
-  const transformRef = useRef<any>(null);
-  const meshRef = useRef<any>(null);
-
-  const [mode, setMode] = useState("translate");
-  // const [mode, setMode] = useState("rotate");
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+  const transformRef = useRef<TransformControlsImpl>(null);
+  const meshRef = useRef<THREE.Mesh>(null);
 
   if (!fileUrl) return null;
 
@@ -105,11 +125,7 @@ export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: an
       meshRef.current.updateMatrixWorld(true);
     }
 
-    if (transformRef.current && transformRef.current.object) {
-      transformRef.current.object.position.set(0, 0, 0);
-      transformRef.current.object.rotation.set(0, 0, 0);
-      transformRef.current.updateMatrixWorld();
-    }
+    transformRef.current?.updateMatrixWorld();
     dropToPlate();
   };
 
@@ -140,24 +156,9 @@ export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: an
       </button>
 
 
-      <div className="absolute top-3 left-3 z-10 flex gap-2">
-        {/* <button
-      onClick={() => setMode("rotate")}
-      className="bg-yellow-500 px-3 py-1 rounded text-black font-bold"
-    >
-      Rotate
-    </button> */}
-
-        <button
-          onClick={() => setMode("translate")}
-          className="bg-yellow-500 px-3 py-1 rounded text-black font-bold"
-        >
-          Move
-        </button>
-      </div>
-
 
       <Canvas
+        aria-label="Interactive preview of your STL model"
         style={{ width: "100%", height: "100%" }}
         camera={{ position: [0, 80, 120], fov: 50 }}
       >
@@ -191,33 +192,28 @@ export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: an
         {/* Corner XYZ Axis */}
         <axesHelper args={[30]} position={[-70, 5, -80]} />
 
-        <Text position={[-35, 5, -80]} fontSize={7} color="#eb0909">
-          X
-        </Text>
-
-        <Text position={[-70, 5, -45]} fontSize={7} color="blue">
-          Y
-        </Text>
-
-        <Text position={[-70, 40, -80]} fontSize={7} color="green">
-          Z
-        </Text>
+        <Suspense fallback={null}>
+          <Text position={[-35, 5, -80]} fontSize={7} color="#eb0909">X</Text>
+          <Text position={[-70, 5, -45]} fontSize={7} color="blue">Y</Text>
+          <Text position={[-70, 40, -80]} fontSize={7} color="green">Z</Text>
+        </Suspense>
 
         <TransformControls
           ref={transformRef}
           mode="translate"
           space="local"
           rotationSnap={THREE.MathUtils.degToRad(5)}
-          onMouseDown={() => (controlsRef.current.enabled = false)}
-          onMouseUp={() => (controlsRef.current.enabled = true)}
+          onMouseDown={() => { if (controlsRef.current) controlsRef.current.enabled = false; }}
+          onMouseUp={() => { if (controlsRef.current) controlsRef.current.enabled = true; }}
           onObjectChange={dropToPlate}
         >
           <Model
-            url={fileUrl}
+            fileUrl={fileUrl}
             color={color}
             onVolume={onVolume}
             onDimensions={onDimensions}
             meshRef={meshRef}
+            controlsRef={controlsRef}
           />
         </TransformControls>
 
@@ -226,6 +222,7 @@ export default function STLViewer({ fileUrl, color, onVolume, onDimensions }: an
           enableZoom
           enablePan
           enableRotate
+          maxDistance={230}
         />
 
       </Canvas>

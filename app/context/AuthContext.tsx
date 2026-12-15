@@ -15,6 +15,7 @@ interface User {
   name: string;
   email: string;
   role: "user" | "admin";
+  emailVerified?: boolean;
 }
 
 interface AuthContextProps {

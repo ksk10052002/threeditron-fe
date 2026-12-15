@@ -3,12 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useAuth } from "../context/AuthContext";
+import { useSiteFeatures } from "../context/SiteFeaturesContext";
 
 import { Menu, Search, X } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 export default function Navbar() {
+  const features = useSiteFeatures();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const router = useRouter();
@@ -22,7 +24,7 @@ export default function Navbar() {
     { href: "/shop", label: "Shop" },
     { href: "/projects", label: "Projects" },
     { href: "/Contact_Us", label: "Contact" },
-  ];
+  ].filter(({ href }) => href !== "/Stl" || (features.stlUploads && features.quotes));
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -147,18 +149,18 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              <Link
+              {features.customerLogin && <Link
                 href="/login"
                 className="rounded-lg px-3 py-2 font-medium text-gray-200 transition hover:text-yellow-500"
               >
                 Log in
-              </Link>
-              <Link
+              </Link>}
+              {features.registration && <Link
                 href="/signup"
                 className="rounded-lg bg-yellow-500 px-3 py-2 font-semibold text-black transition hover:bg-yellow-400"
               >
                 Sign up
-              </Link>
+              </Link>}
             </>
           )}
         </div>
@@ -214,24 +216,24 @@ export default function Navbar() {
                 </button>
               </div>
             </div>
-          ) : (
+          ) : features.customerLogin || features.registration ? (
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-yellow-500/20 px-3 pt-3">
-              <Link
+              {features.customerLogin && <Link
                 href="/login"
                 onClick={() => setIsMenuOpen(false)}
                 className="rounded-lg border border-yellow-500/60 px-3 py-2.5 text-center font-medium text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
               >
                 Log in
-              </Link>
-              <Link
+              </Link>}
+              {features.registration && <Link
                 href="/signup"
                 onClick={() => setIsMenuOpen(false)}
                 className="rounded-lg bg-yellow-500 px-3 py-2.5 text-center font-semibold text-black transition hover:bg-yellow-400"
               >
                 Sign up
-              </Link>
+              </Link>}
             </div>
-          )}
+          ) : null}
         </nav>
       )}
     </header>

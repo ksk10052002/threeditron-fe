@@ -1,44 +1,30 @@
-import { MetadataRoute } from "next";
+import type { MetadataRoute } from "next";
+import { catalogRequest } from "@/lib/catalog";
+import { siteFeatures } from "@/lib/site-features";
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = "https://threeditron.com";
+export const dynamic = "force-dynamic";
+const base = "https://www.threeditron.com";
 
+async function publishedSlugs(path: "products" | "projects") {
+  try {
+    const response = await catalogRequest(`/${path}`);
+    if (!response.ok) return [];
+    const items: unknown = await response.json();
+    return Array.isArray(items)
+      ? items.flatMap((item) => typeof item?.slug === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug) ? [item.slug] : [])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const [products, projects] = await Promise.all([publishedSlugs("products"), publishedSlugs("projects")]);
+  const { quotes, stlUploads } = siteFeatures();
   return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/Stl`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/Services`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/Contact_Us`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.6,
-    },
-    {
-      url: `${baseUrl}/projects`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/shop`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.9,
-    },
-  ];
+    "/", "/Services", "/Contact_Us", "/shop", "/projects",
+    ...(quotes && stlUploads ? ["/Stl"] : []),
+    ...products.map((slug) => `/shop/${slug}`),
+    ...projects.map((slug) => `/projects/${slug}`),
+  ].map((path) => ({ url: new URL(path, base).href }));
 }

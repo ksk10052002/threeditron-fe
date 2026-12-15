@@ -1,21 +1,21 @@
 import { jsPDF } from "jspdf";
 
 type GenerateQuotationPDFProps = {
-    form: any;
-    weight: any;
-    material: any;
-    color: any;
-    quantity: any;
-    shipping: any;
-    infill: any;
-    estimatedPrice: any;
-    fileName: any;
-    stlFile: any;
+    form: { name: string; phone: string; email: string; address?: string; city?: string; state?: string; pincode?: string };
+    weight: string | number;
+    material: string | number;
+    color: string | number;
+    quantity: string | number;
+    shipping: string | number;
+    infill: string | number;
+    estimatedPrice: number;
+    fileName: string;
+    stlFile: Pick<File, "name"> | null;
 
     showDelivery: boolean;
 
-    getMaterialLabel: (m: any) => string;
-    getShippingLabel: (s: any) => string;
+    getMaterialLabel: (m: string | number) => string;
+    getShippingLabel: (s: string | number) => string;
 };
 
 // ─── Color Palette ────────────────────────────────────────────────────────────
@@ -204,14 +204,14 @@ export const generateQuotationPDF = async ({
     let logoB64: string | null = null;
     try {
         logoB64 = await fetchImageAsBase64("/images/logo.jpg");
-    } catch (_) {
+    } catch {
         // Logo unavailable – continue without it
     }
 
     // ─── WATERMARK (behind everything) ──────────────────────────────────────
     if (logoB64) {
         doc.saveGraphicsState();
-        doc.setGState(new (doc as any).GState({ opacity: 0.08 }));
+        doc.setGState(doc.GState({ opacity: 0.08 }));
         doc.addImage(logoB64, "JPEG", 42, 90, 126, 110);
         doc.restoreGraphicsState();
     }
@@ -301,7 +301,7 @@ export const generateQuotationPDF = async ({
         ["Estimated Weight", `${weight || 0} grams`],
         ["Material", getMaterialLabel(material)],
         ["Infill Density", `${Number(infill) * 10}%`],
-        ["Color", color || "N/A"],
+        ["Color", String(color || "N/A")],
         ["Quantity", `${quantity || 1} unit(s)`],
         ["Shipping Mode", getShippingLabel(shipping)],
     ];
@@ -417,19 +417,11 @@ export const generateQuotationPDF = async ({
         3: 1,
     };
 
-    const infill_quantity_shipping = infillAdjustment + quantityCost + shippingMultiplier[Number(shipping)];
-
-
     const subtotal =
         (baseMaterialCost + infillAdjustment) *
         modelQuantity;
-
-
-    const shippingCost =
-        subtotal *
-        (shippingMultiplier[Number(shipping)] || 0);
-
-
+    const shippingCost = subtotal * (shippingMultiplier[Number(shipping)] || 0);
+    const infill_quantity_shipping = infillAdjustment + quantityCost + shippingCost;
     // Final total
     const finalTotal = Number(estimatedPrice) || 0;
 

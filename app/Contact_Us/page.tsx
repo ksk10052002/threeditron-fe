@@ -6,7 +6,8 @@ export const metadata = {
     "Contact THREEDITRON for professional 3D printing services, rapid prototyping and custom manufacturing solutions in India.",
 };
 
-export default function ContactPage() {
+export default async function ContactPage({ searchParams }: { searchParams: Promise<{ product?: string | string[] }> }) {
+  const { product } = await searchParams;
   return (
     <section className="min-h-screen bg-black text-white">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
@@ -15,7 +16,7 @@ export default function ContactPage() {
           Contact <span className="text-yellow-500">Us</span>
         </h1>
 
-        <ContactForm />
+        <ContactForm product={typeof product === "string" ? product.slice(0, 120) : undefined} />
 
       </div>
     </section>

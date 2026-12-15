@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { officialContactEmail } from "@/lib/contact";
+import { siteFeatures } from "@/lib/site-features";
 import {
   ArrowRight,
   Box,
@@ -47,6 +47,10 @@ const promises = [
 ];
 
 export default function Footer() {
+  const features = siteFeatures();
+  const instantQuotes = features.stlUploads && features.quotes;
+  const supportEmail = process.env.BUSINESS_SUPPORT_EMAIL;
+  const supportPhone = process.env.BUSINESS_SUPPORT_PHONE;
   return (
     <footer className="relative overflow-hidden border-t border-yellow-500/25 bg-[#090909] text-white">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,rgba(234,179,8,0.13),transparent_66%)]" />
@@ -80,17 +84,17 @@ export default function Footer() {
               Ready to bring your design to life?
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-800">
-              Get a quick STL estimate, or talk to a real person about the best
-              route for your project.
+              {instantQuotes ? "Get a quick STL estimate or talk to us about your project."
+                : "Tell us what you need and we’ll help you plan your print."}
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row lg:flex-col xl:flex-row">
-            <Link
+            {instantQuotes && <Link
               href="/Stl"
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-950 px-5 py-3 text-sm font-bold text-white transition hover:bg-zinc-800"
             >
               Get instant quote <ArrowRight size={17} />
-            </Link>
+            </Link>}
             <Link
               href="/Contact_Us"
               className="inline-flex items-center justify-center rounded-xl border border-zinc-950/25 bg-white/45 px-5 py-3 text-sm font-bold text-zinc-950 transition hover:bg-white/70"
@@ -125,7 +129,7 @@ export default function Footer() {
             </div>
           </div>
           <FooterLinks title="Explore" links={quickLinks} />
-          <FooterLinks title="What we make" links={serviceLinks} />
+          <FooterLinks title="What we make" links={serviceLinks.filter(({ href }) => href !== "/Stl" || instantQuotes)} />
           <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
             <h3 className="text-xs font-bold tracking-[0.16em] text-white uppercase">
               Need a hand?
@@ -134,39 +138,39 @@ export default function Footer() {
               We&apos;re happy to help you choose the right path for your print.
             </p>
             <ul className="mt-5 space-y-3 text-sm text-zinc-300">
-              <li>
+              {supportEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) && <li>
                 <a
-                  href={`mailto:${officialContactEmail}`}
+                  href={`mailto:${supportEmail}`}
                   className="flex items-start gap-3 transition hover:text-yellow-400"
                 >
                   <Mail size={17} className="mt-0.5 shrink-0 text-yellow-400" />
-                  {officialContactEmail}
+                  {supportEmail}
                 </a>
-              </li>
-              <li>
+              </li>}
+              {supportPhone && /^\+?[0-9]{8,15}$/.test(supportPhone) && <li>
                 <a
-                  href="tel:+917209827299"
+                  href={`tel:${supportPhone}`}
                   className="flex items-center gap-3 transition hover:text-yellow-400"
                 >
                   <Phone size={17} className="shrink-0 text-yellow-400" />
-                  +91 72098 27299
+                  {supportPhone}
                 </a>
-              </li>
+              </li>}
               <li className="flex items-start gap-3 text-zinc-400">
                 <MapPin size={17} className="mt-0.5 shrink-0 text-yellow-400" />
                 Jamshedpur, Jharkhand, India
               </li>
             </ul>
             <div className="mt-5 flex items-center gap-3">
-              <a
-                href="https://wa.me/917209827299"
+              {features.whatsapp && <a
+                href={`https://wa.me/${features.whatsappNumber}`}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Chat on WhatsApp"
                 className="flex h-10 items-center gap-2 rounded-lg bg-[#25D366] px-3 text-xs font-bold text-zinc-950 transition hover:brightness-110"
               >
                 <MessageCircle size={18} /> WhatsApp
-              </a>
+              </a>}
               <a
                 href="https://www.instagram.com/3dit.ron/"
                 target="_blank"

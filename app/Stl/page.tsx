@@ -12,15 +12,12 @@ import { routerGuard } from "@/store/pageAllowStore";
 
 const Stl = () => {
   const router = useRouter();
-  const [weight, setWeight] = useState<number | string>("");
+  const [manualWeight, setManualWeight] = useState<number | string | null>(null);
   const [material, setMaterial] = useState<string | number>("");
   const [infill, setInfill] = useState<string | number>("");
   const [shipping, setShipping] = useState<string | number>("");
   const [quantity, setQuantity] = useState<number | string>(1);
   const [color, setColor] = useState<string | number>("");
-  const [materialCost, setMaterialCost] = useState(0);
-  const [infillCost, setInfillCost] = useState(0);
-  const [deliveryCost, setDeliveryCost] = useState(0);
   const [stlFile, setStlFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -32,9 +29,7 @@ const Stl = () => {
     y: 0,
     z: 0,
   });
-  const [buildError, setBuildError] = useState(false);
   const [dragActive, setDragActive] = useState(false);
-  const [printTime, setPrintTime] = useState<number | null>(null);
 
   // Store states
   const setStoreWeight = stlDetailsStore((s) => s.setWeight);
@@ -44,7 +39,12 @@ const Stl = () => {
   const setStoreQuantity = stlDetailsStore((s) => s.setQuantity);
   const setStoreColor = stlDetailsStore((s) => s.setColor);
   const setStoreStlFile = stlDetailsStore((s) => s.setStlFile);
-  const { estimatedPrice, setEstimatedPrice } = stlDetailsStore();
+  const setEstimatedPrice = stlDetailsStore((state) => state.setEstimatedPrice);
+  const densities: Record<number, number> = { 1: 1.24, 2: 1.04, 3: 1.21, 4: 1.27 };
+  const weight = manualWeight ?? (volume === null ? "" : Number((volume / 1000 * (densities[Number(material)] ?? 1.24)).toFixed(2)));
+  const printTime = volume === null ? null : Number((volume / 5000).toFixed(2));
+  const buildError = dimensions.x > 220 || dimensions.y > 220 || dimensions.z > 250;
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
 
   const enableAccessUserDetails = routerGuard((s) => s.enableAccessUserDetails);
   const disableAccessUserDetails = routerGuard(
@@ -78,23 +78,26 @@ const Stl = () => {
   const handleWeightChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
     if (value === "") {
-      setWeight("");
+      setManualWeight("");
       return;
     }
-    setWeight(Number(value));
+    setManualWeight(Number(value));
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    if (!/\.stl$/i.test(file.name) || file.size < 20 || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose an STL file up to 5 MB.");
+      return;
+    }
     const url = URL.createObjectURL(file);
 
     setStlFile(file);
     setFileUrl(url);
     setVolume(null);
     setDimensions({ x: 0, y: 0, z: 0 });
-    setPrintTime(null);
     setUploading(true);
     setUploadProgress(10);
     setUploading(false);
@@ -107,7 +110,7 @@ const Stl = () => {
     setInfill("");
     setShipping(1);
     setQuantity(1);
-    setWeight(0);
+    setManualWeight(null);
     setEstimatedPrice(0);
   };
 
@@ -128,8 +131,12 @@ const Stl = () => {
     if (!files || files.length === 0) return;
 
     const file = files[0];
-    if (!file.name.toLowerCase().endsWith(".stl")) return;
+    if (!/\.stl$/i.test(file.name) || file.size < 20 || file.size > 5 * 1024 * 1024) {
+      toast.error("Choose an STL file up to 5 MB.");
+      return;
+    }
 
+    setManualWeight(null);
     const url = URL.createObjectURL(file);
 
     setStlFile(file);
@@ -137,7 +144,6 @@ const Stl = () => {
 
     setVolume(null);
     setDimensions({ x: 0, y: 0, z: 0 });
-    setPrintTime(null);
 
     setUploading(true);
     setUploadProgress(10);
@@ -149,6 +155,10 @@ const Stl = () => {
 
   const handleProceed = (e: React.MouseEvent) => {
     e.preventDefault();
+    if (buildError || volume === null || !stlFile) {
+      toast.error("Choose a printable STL model before continuing.");
+      return;
+    }
     if (material === "" || infill === "" || shipping === "" || color === "") {
       if (material === "") {
         toast.error("Please select a material");
@@ -163,6 +173,7 @@ const Stl = () => {
       disableAccessUserDetails();
     } else {
       setStoreWeight(weight);
+      setEstimatedPrice(estimatedPrice);
       setStoreMaterial(material);
       setStoreInfill(infill);
       setStoreShipping(shipping);
@@ -176,7 +187,7 @@ const Stl = () => {
     }
   };
   const calculatePrice = () => {
-    if (!weight || !material) return;
+    if (!weight || !material) return { materialCost: 0, infillCost: 0, deliveryCost: 0, estimatedPrice: 0 };
 
     let materialRate = 0;
 
@@ -217,55 +228,17 @@ const Stl = () => {
 
     const total = subtotal + shippingValue;
 
-    setMaterialCost(Math.ceil(baseMaterialCost));
-    setInfillCost(Math.ceil(infillAdjustment));
-    setDeliveryCost(Math.ceil(shippingValue));
-    setEstimatedPrice(Math.ceil(total));
+    return { materialCost: Math.ceil(baseMaterialCost), infillCost: Math.ceil(infillAdjustment),
+      deliveryCost: Math.ceil(shippingValue), estimatedPrice: Math.ceil(total) };
   };
-
-  useEffect(() => {
-    calculatePrice();
-  }, [weight, material, infill, quantity, shipping]);
-
-  useEffect(() => {
-    if (!volume) return;
-
-    const materialDensity: any = {
-      1: 1.24, //PLA
-      2: 1.04, // ABS
-      3: 1.21, //TPU in g/cm³
-      4: 1.27, // PETG
-    };
-
-    const density = materialDensity[material] || 1.24;
-
-    if (!density) return;
-
-    const volumeCm3 = volume / 1000;
-
-    const calculatedWeight = volumeCm3 * density;
-
-    setWeight(Number(calculatedWeight.toFixed(2)));
-  }, [volume, material]);
-
-  useEffect(() => {
-    if (!volume) return;
-
-    // convert mm³ → cm³
-    const volumeCm3 = volume / 1000;
-
-    // simple estimate (depends on printer speed)
-    const estimatedHours = volumeCm3 / 5;
-
-    setPrintTime(Number(estimatedHours.toFixed(2)));
-  }, [volume]);
+  const { materialCost, infillCost, deliveryCost, estimatedPrice } = calculatePrice();
 
   return (
     // <>
     /* <Hero /> */
 
     <div className="min-h-screen bg-gradient-to-br from-gray via-[#0f0f0f] to-[#eba613] text-white px-4 py-10 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
-      <h2 className="text-2xl sm:text-3xl text-center mb-8">Upload & Get Instant Quote</h2>
+      <h2 className="text-2xl sm:text-3xl text-center mb-8">Preview Your STL and Request an Estimate</h2>
       <div className="max-w-5xl mx-auto flex flex-col lg:flex-row justify-center items-start gap-8 lg:gap-10">
         <div className="w-full max-w-[420px] mx-auto text-center">
           <div
@@ -281,16 +254,8 @@ const Stl = () => {
                   key={fileUrl}
                   fileUrl={fileUrl}
                   color={color}
-                  onVolume={(v: number) => setVolume(v)}
-                  onDimensions={(d: { x: number; y: number; z: number }) => {
-                    setDimensions(d);
-
-                    if (d.x > 220 || d.y > 220 || d.z > 250) {
-                      setBuildError(true);
-                    } else {
-                      setBuildError(false);
-                    }
-                  }}
+                  onVolume={setVolume}
+                  onDimensions={setDimensions}
                 />
               </div>
             ) : (

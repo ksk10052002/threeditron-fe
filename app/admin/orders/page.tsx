@@ -6,7 +6,13 @@ import { orderStatusLabels, type OrderStatus, type StoreOrder } from "@/lib/orde
 const statuses: OrderStatus[] = ["confirmed", "processing", "shipped", "out_for_delivery", "delivered", "cancelled"];
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<StoreOrder[]>([]); const [message, setMessage] = useState(""); const [saving, setSaving] = useState<string | null>(null);
-  const load = useCallback(async () => { try { const response = await fetch("/api/admin/orders", { cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error); setOrders(data); } catch (e) { setMessage(e instanceof Error ? e.message : "Unable to load orders."); } }, []);
+  const load = useCallback(() => fetch("/api/admin/orders", { cache: "no-store" })
+    .then(async (response) => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      setOrders(data);
+    })
+    .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "Unable to load orders.")), []);
   useEffect(() => { void load(); }, [load]);
   const update = async (order: StoreOrder) => { setSaving(order.id); setMessage(""); try { const response = await fetch(`/api/admin/orders/${order.id}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: order.status, courierName: order.courierName, trackingNumber: order.trackingNumber, trackingUrl: order.trackingUrl, estimatedDelivery: order.estimatedDelivery }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error); setOrders((all) => all.map((item) => item.id === order.id ? data : item)); setMessage(data.emailSent ? `Saved and sent an update email to ${data.customerEmail}.` : "Saved. SMTP is not configured, so no email was sent."); } catch (e) { setMessage(e instanceof Error ? e.message : "Unable to save order."); } finally { setSaving(null); } };
   const edit = <K extends keyof StoreOrder>(id: string, key: K, value: StoreOrder[K]) => setOrders((all) => all.map((order) => order.id === id ? { ...order, [key]: value } : order));

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import Link from "next/link";
+import { useSiteFeatures } from "@/app/context/SiteFeaturesContext";
 import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
+  const features = useSiteFeatures();
   const { setUser } = useAuth(); // login now needs email & password
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,13 +18,12 @@ export default function LoginPage() {
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log("Handle login clicked");
+    setError("");
     try {
       if (!email || !password) {
         setError("Please fill in both email and password.");
         return;
       }
-      console.log(email, password);
       const response = await fetch("/api/auth/loginAPI", {
         method: "POST",
         headers: {
@@ -37,11 +38,9 @@ export default function LoginPage() {
 
       const data = await response.json();
       if (!response.ok) {
-        alert(data.message);
+        setError(data.message || "Unable to sign in.");
         return;
       }
-      console.log("Logged in successfully");
-      console.log("data : ", data.data);
       setUser(data.data.user);
       if (data.data.user.role?.toLowerCase() === "admin") {
         router.push("/admin/products");
@@ -57,9 +56,8 @@ export default function LoginPage() {
         localStorage.removeItem("redirectAfterLogin");
         router.push(destination);
       }
-    } catch (error) {
-      console.log("Login failed on Client side");
-      console.error(error);
+    } catch {
+      setError("Unable to sign in. Try again.");
     }
   };
 
@@ -70,16 +68,18 @@ export default function LoginPage() {
           Sign In
         </h1>
         {error && (
-          <p className="mb-4 text-center text-red-400 text-sm">{error}</p>
+          <p role="alert" className="mb-4 text-center text-red-400 text-sm">{error}</p>
         )}
         <form onSubmit={handleLogin} className="space-y-5">
           {/* Email */}
           <div>
-            <label className="block text-xs text-gray-400 font-semibold mb-1">
+            <label htmlFor="login-email" className="block text-xs text-gray-400 font-semibold mb-1">
               Email
             </label>
             <input
+              id="login-email"
               type="email"
+              autoComplete="username"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -89,12 +89,14 @@ export default function LoginPage() {
 
           {/* Password */}
           <div>
-            <label className="block text-xs text-gray-400 font-semibold mb-1">
+            <label htmlFor="login-password" className="block text-xs text-gray-400 font-semibold mb-1">
               Password
             </label>
             <div className="relative">
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -118,12 +120,13 @@ export default function LoginPage() {
             Sign In
           </button>
 
-          <p className="mt-4 text-center text-sm text-gray-400">
+          {features.customerLogin && <Link href="/forgot-password" className="block text-center text-sm text-yellow-500 hover:underline">Forgot your password?</Link>}
+          {features.registration && <p className="mt-4 text-center text-sm text-gray-400">
             Don’t have an account?{" "}
             <Link href="/signup" className="text-yellow-500 hover:underline">
               Register
             </Link>
-          </p>
+          </p>}
         </form>
       </div>
     </section>

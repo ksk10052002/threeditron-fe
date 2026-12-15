@@ -62,7 +62,7 @@ const usePrefersReducedMotion = () => {
   return prefersReduced;
 };
 
-const SplitFlapText = ({
+const SplitFlapAnimation = ({
   words = ["LAUNCH READY", "SYNC ONLINE", "SIGNAL LIVE"],
   text,
   flipDuration = 0.12,
@@ -127,8 +127,7 @@ const SplitFlapText = ({
     clearAnimation();
 
     const firstPhrase = normalizedPhrases[0] || "";
-    currentTextRef.current = firstPhrase;
-    setTiles(createTiles(firstPhrase));
+    currentTextRef.current ||= firstPhrase;
 
     if (normalizedPhrases.length <= 1 || typeof window === "undefined") {
       return clearAnimation;
@@ -352,4 +351,7 @@ const SplitFlapText = ({
   );
 };
 
-export default SplitFlapText;
+export default function SplitFlapText(props) {
+  const identity = JSON.stringify([props.text, props.words, props.padTo]);
+  return <SplitFlapAnimation key={identity} {...props} />;
+}

@@ -8,6 +8,8 @@ export type ProductCategory =
 
 export interface Product {
   id: string;
+  catalogId?: string;
+  description?: string;
   name: string;
   category: ProductCategory;
   price: number;
@@ -62,18 +64,18 @@ export const productsData: Product[] = [
       "/images/eletronics/hc-sr04/img-3.webp",
       "/images/eletronics/hc-sr04/img-4.webp",], specs: ["2cm to 400cm range", "40kHz frequency", "5V operating voltage"]
   },
-  { id: "lithophane-lamps", name: "Lithophane Lamps", category: "designs", price: 1299, rating: 4.9, stock: 20, image: ["/images/lithophanes/img-1.jpg", "/images/lithophanes/img-2.jpg", "/images/lithophanes/img-3.jpg"], specs: ["Customizable photo", "LED powered", "Premium PLA"] },
+  { id: "lithophane-lamps", name: "Lithophane Lamps", category: "designs", price: 1299, rating: 4.9, stock: 20, image: ["/images/lithophane-lamps/img-1.webp", "/images/lithophane-lamps/img-2.webp", "/images/lithophane-lamps/img-3.webp"], specs: ["Customizable photo", "LED powered", "Premium PLA"] },
   { id: "personalized-lithophane-frames", name: "Personalized Lithophane Photo Frames", category: "designs", price: 1099, rating: 4.8, stock: 15, image: ["/images/personalized-lithophane-photo-frames/img-1.webp", "/images/personalized-lithophane-photo-frames/img-2.webp", "/images/personalized-lithophane-photo-frames/img-3.webp"], specs: ["High resolution", "LED backlight", "Custom size"] },
   { id: "spiral-vases", name: "Spiral Vases", category: "designs", price: 799, rating: 4.7, stock: 30, image: ["/images/spiral-vases/img-1.webp", "/images/spiral-vases/img-2.webp", "/images/spiral-vases/img-3.webp"], specs: ["Elegant design", "Durable PETG", "Various heights"] },
   { id: "modern-planters", name: "Modern Planters", category: "designs", price: 999, rating: 4.8, stock: 25, image: ["/images/modern-planters/img-1.webp", "/images/modern-planters/img-2.webp", "/images/modern-planters/img-3.webp"], specs: ["Self-watering", "Eco-friendly PLA", "Various sizes"] },
   { id: "personalized-nameplates", name: "Personalized Nameplates", category: "designs", price: 399, rating: 4.9, stock: 40, image: ["/images/personalized-nameplates/img-1.webp", "/images/personalized-nameplates/img-2.webp", "/images/personalized-nameplates/img-3.webp"], specs: ["Laser engraved", "Custom text", "Premium material"] },
-  { id: "custom-keychains", name: "Custom Keychains", category: "designs", price: 299, rating: 4.6, stock: 60, image: ["/images/lithophanes/img-1.jpg", "/images/lithophanes/img-2.jpg", "/images/lithophanes/img-3.jpg"], specs: ["Metallic finish", "Personalized engraving", "Durable"] },
+  { id: "custom-keychains", name: "Custom Keychains", category: "designs", price: 299, rating: 4.6, stock: 60, image: ["/images/custom-keychains/img-1.webp", "/images/custom-keychains/img-2.webp", "/images/custom-keychains/img-3.webp"], specs: ["Metallic finish", "Personalized engraving", "Durable"] },
   { id: "mobile-phone-stands", name: "Mobile Phone Stands", category: "designs", price: 499, rating: 4.7, stock: 35, image: ["/images/mobile-phone-stands/img-1.webp", "/images/mobile-phone-stands/img-2.webp", "/images/mobile-phone-stands/img-3.webp"], specs: ["Adjustable angle", "Non-slip base", "Compact"] },
   { id: "desk-organizers", name: "Desk Organizers", category: "designs", price: 799, rating: 4.8, stock: 22, image: ["/images/desk-organizers/img-1.webp", "/images/desk-organizers/img-2.webp", "/images/desk-organizers/img-3.webp"], specs: ["Multiple compartments", "Modern design", "Sturdy"] },
   { id: "cable-organizers", name: "Cable Organizers", category: "designs", price: 199, rating: 4.5, stock: 50, image: ["/images/cable-organizers/img-1.webp", "/images/cable-organizers/img-2.webp", "/images/cable-organizers/img-3.webp"], specs: ["Flexible", "Reusable", "Easy clip"] },
   { id: "headphone-stands", name: "Headphone Stands", category: "designs", price: 599, rating: 4.7, stock: 28, image: ["/images/headphone-stands/img-1.webp", "/images/headphone-stands/img-2.webp", "/images/headphone-stands/img-3.webp"], specs: ["Aluminum frame", "Cable management", "Stable base"] },
   { id: "controller-stands", name: "Controller Stands", category: "designs", price: 649, rating: 4.6, stock: 18, image: ["/images/controller-stands/img-1.webp", "/images/controller-stands/img-2.webp", "/images/controller-stands/img-3.webp"], specs: ["Fit for PS, Xbox", "High quality", "Non-slip"] },
-  { id: "articulated-dragons", name: "Articulated Dragons", category: "designs", price: 999, rating: 4.9, stock: 10, image: ["/images/controller-stands/img-1.webp", "/images/controller-stands/img-2.webp", "/images/controller-stands/img-3.webp"], specs: ["Fully poseable", "High detail", "Premium resin"] },
+  { id: "articulated-dragons", name: "Articulated Dragons", category: "designs", price: 999, rating: 4.9, stock: 10, image: ["/images/articulated-dragons/img-1.webp", "/images/articulated-dragons/img-2.webp", "/images/articulated-dragons/img-3.webp"], specs: ["Fully poseable", "High detail", "Premium resin"] },
   { id: "articulated-octopus", name: "Articulated Octopus", category: "designs", price: 799, rating: 4.8, stock: 12, image: ["/images/articulated-octopus/img-1.webp", "/images/articulated-octopus/img-2.webp", "/images/articulated-octopus/img-3.webp"], specs: ["Multiple limbs", "Flexible joints", "Resin"] },
   {
     id: "raspberry-pi-arduino-cases", name: "Raspberry Pi & Arduino Cases", category: "designs", price: 499, rating: 4.7, stock: 25, image: ["/images/raspberry-pi-and-arduino-cases/img-1.webp",

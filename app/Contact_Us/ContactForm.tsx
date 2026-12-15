@@ -11,11 +11,11 @@ import axios from "axios";
 //     "Contact THREEDITRON for professional 3D printing services in India.",
 // };
 
-export default function ContactForm() {
+export default function ContactForm({ product }: { product?: string }) {
     const [form, setForm] = useState({
         name: "",
         email: "",
-        message: "",
+        message: product ? `I’m interested in ${product}. Please let me know about availability and delivery.` : "",
     });
 
     const [error, setError] = useState("");

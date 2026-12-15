@@ -1,5 +1,15 @@
 # Pre-production audit changelog
 
+## Remediation · 14 December 2026
+
+- **Checkout and Worker.** Replaced client-authoritative checkout with server pricing, configurable delivery and GST, inventory reservations and durable order intents. Added captured-payment verification, signed webhook reconciliation, idempotent persistence and a test-recipient order email outbox. Added additive catalog, checkout and integer-paise migrations.
+- **Backend accounts.** Persisted sessions with expiry and revocation, bounded login and recovery requests, one-use reset and verification tokens, and an admin-only paginated customer directory. Added independent backend registration, customer-login, STL and quotation gates.
+- **Quotations.** Added bounded STL validation, short-lived upload capabilities, server estimates, durable quote records, deterministic Google Sheets write jobs, and protected PDF download and test mail jobs. Retired the unverified alternate quotation handlers.
+- **Catalogue-only mode.** Added independent feature settings and protected route checks, in-stock cart gating, published-catalogue queries, customer-facing enquiries and configurable contact publication. Kept the brand animation and interactive dragon.
+- **SEO and performance.** Corrected public canonical metadata and sitemap, added publisher-backed product structured data, expanded private indexing headers, rendered catalogue results on the server, and deferred the hero scene and checkout script.
+- **Dependencies and tests.** Upgraded Next.js and Nodemailer, applied compatible registry fixes, resolved lint errors without disabling rules and added frontend, Worker, backend and Playwright fixture coverage. Tests exercised the proposed tax and shipping settings without using live credentials.
+- **Configuration and open work.** Added `env.example` and `wrangler.toml.example` and provider setup in the launch checklist. Live payments, invoices, provider round trips, refunds, buffer-free delivery guarantees, production data retention, verified business support details and deployment remain gated.
+
 ## 14 December 2026
 
 Both repositories were audited on local `pre-production-audit` branches. No push or deployment was performed. The pre-existing frontend changes and untracked assets were kept outside the audit implementation commit.

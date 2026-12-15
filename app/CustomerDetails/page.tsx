@@ -1,16 +1,13 @@
 "use client";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { stlDetailsStore } from "@/store/userDetails";
 import { routerGuard } from "@/store/pageAllowStore";
 import { useRouter } from "next/navigation";
-import { generateQuotationPDF } from "@/app/PDF/genrateQuotationPDF";
 import {
   CheckCircle,
   Download,
   ArrowLeft,
-  Mail,
   Printer,
-  Phone,
 } from "lucide-react";
 
 const getMaterialLabel = (m: number | string): string => {
@@ -35,14 +32,11 @@ const getShippingLabel = (s: number | string): string => {
 const CustomerDetails = () => {
   const router = useRouter();
   const pageAccess = routerGuard((s) => s.accessUserDetails);
-  const disableAccessUserDetails = routerGuard(
-    (s) => s.disableAccessUserDetails,
-  );
-
-  const [check, setCheck] = useState<boolean>(false);
   const [showDelivery, setShowDelivery] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionSuccess, setSubmissionSuccess] = useState(false);
+  const [quote, setQuote] = useState<{ quoteId: string; estimate: { totalPaise: number; weightGrams: number } }>();
+  const upload = useRef<{ file: File; token: string } | null>(null);
 
   const [form, setForm] = useState({
     name: "",
@@ -56,16 +50,13 @@ const CustomerDetails = () => {
   });
 
   const {
-    weight,
     material,
     infill,
     shipping,
     quantity,
     color,
     stlFile,
-    fileKey,
     fileName,
-    estimatedPrice,
   } = stlDetailsStore();
 
   const uploadToR2 = async (file: File) => {
@@ -78,7 +69,7 @@ const CustomerDetails = () => {
         },
         body: JSON.stringify({
           fileName: file.name,
-          fileType: file.type || "application/sla",
+          fileSize: file.size,
         }),
       },
     );
@@ -89,13 +80,13 @@ const CustomerDetails = () => {
     const uploadResponse = await fetch(presignData.uploadUrl, {
       method: "PUT",
       headers: {
-        "Content-Type": file.type || "application/sla",
+        "Content-Type": presignData.contentType,
       },
       body: file,
     });
 
     if (!uploadResponse.ok) throw new Error("Upload failed");
-    return { fileKey: presignData.key, fileName: file.name };
+    return String(presignData.uploadToken);
   };
 
   const handleChange = (
@@ -108,6 +99,11 @@ const CustomerDetails = () => {
   };
 
   const handleQuote = async () => {
+    if (isSubmitting) return;
+    if (!stlFile) {
+      alert("Select an STL file to continue.");
+      return;
+    }
     if (!form.name || !form.phone || !form.email) {
       alert("Please fill in Name, Phone, and Email.");
       return;
@@ -115,16 +111,7 @@ const CustomerDetails = () => {
 
     try {
       setIsSubmitting(true);
-      let finalFileKey = fileKey || "";
-      let finalFileName = fileName || "";
-
-      // If STL file exists but upload wasn't complete
-      if (stlFile && (!finalFileKey || !finalFileName)) {
-        const uploadResult = await uploadToR2(stlFile);
-        // const uploadResult = { fileKey: "temp", fileName: "temp" }
-        finalFileKey = uploadResult.fileKey;
-        finalFileName = uploadResult.fileName;
-      }
+      if (upload.current?.file !== stlFile) upload.current = { file: stlFile, token: await uploadToR2(stlFile) };
 
       // Send post request to Next.js API route handler locally
       const response = await fetch(
@@ -147,25 +134,44 @@ const CustomerDetails = () => {
             material,
             color,
             quantity,
-            weight,
             infill,
             shipping,
 
-            fileKey: finalFileKey,
-            fileName: finalFileName,
+            uploadToken: upload.current.token,
+            fileName: stlFile.name,
           }),
         },
       );
       const result = await response.json();
       if (response.ok && result.success) {
+        setQuote(result);
         setSubmissionSuccess(true);
       } else {
-        alert("Failed to submit quotation. Please try again.");
+        if (response.status === 400) upload.current = null;
+        alert(result.message || "Failed to submit quotation. Please try again.");
       }
     } catch {
       alert("We couldn’t upload your design or submit the quote. Please try again.");
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const downloadQuote = async () => {
+    if (!upload.current || !quote) return;
+    try {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/uploads/pdf`, {
+        headers: { Authorization: `Bearer ${upload.current.token}` },
+      });
+      if (!response.ok) throw new Error("PDF unavailable");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${quote.quoteId}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      alert("The quote PDF couldn’t be downloaded. If the link expired, contact us with your quote number.");
     }
   };
 
@@ -322,16 +328,10 @@ const CustomerDetails = () => {
   // };
 
   useEffect(() => {
-    if (!pageAccess) {
-      console.log("you are not allowed");
-      router.push("/Stl");
-    } else {
-      setCheck(true);
-      disableAccessUserDetails();
-    }
-  }, []);
+    if (!pageAccess || !stlFile) router.replace("/Stl");
+  }, [pageAccess, router, stlFile]);
 
-  if (!check) return null;
+  if (!pageAccess || !stlFile) return null;
 
   return (
     <div
@@ -509,30 +509,14 @@ const CustomerDetails = () => {
 
               <div className="flex justify-between text-sm font-bold text-yellow-500">
                 <span>ESTIMATED TOTAL:</span>
-                <span>₹{estimatedPrice}</span>
+                <span>₹{((quote?.estimate.totalPaise ?? 0) / 100).toFixed(2)}</span>
               </div>
             </div>
 
             <div className="space-y-2">
               {/* PDF Download Button */}
               <button
-                onClick={async () =>
-                  await generateQuotationPDF({
-                    form,
-                    weight,
-                    material,
-                    color,
-                    quantity,
-                    shipping,
-                    infill,
-                    estimatedPrice,
-                    fileName,
-                    stlFile,
-                    showDelivery,
-                    getMaterialLabel,
-                    getShippingLabel,
-                  })
-                }
+                onClick={downloadQuote}
                 className="w-full bg-yellow-500 text-black py-3 rounded-lg font-bold hover:bg-yellow-400 transition flex items-center justify-center gap-2"
               >
                 <Download size={18} />

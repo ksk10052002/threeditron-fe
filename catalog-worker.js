@@ -1,5 +1,7 @@
 // Cloudflare Worker: bind DB (D1), threeditron-product-images (R2), and
 // CATALOG_WORKER_SECRET before deploying.
+import { expireCheckoutReservations, handleCheckout } from "./lib/worker-checkout.mjs";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -18,6 +20,14 @@ const isAdmin = (request, env) => Boolean(env.CATALOG_WORKER_SECRET) && request.
 function imageUrl(origin, key) {
   if (key.startsWith("https://")) return key;
   return `${origin}/images/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+function imageFormat(bytes) {
+  if (bytes.length >= 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((byte, index) => bytes[index] === byte)) return "image/png";
+  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "image/jpeg";
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+      String.fromCharCode(...bytes.slice(8, 12)) === "WEBP") return "image/webp";
+  return null;
 }
 
 function groupProducts(rows, origin) {
@@ -78,13 +88,27 @@ function mapProject(row) {
 function mapOrder(row) {
   let items = [];
   try { items = JSON.parse(row.items || "[]"); } catch { /* Invalid legacy data. */ }
-  return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, customerEmail: row.customer_email, customerPhone: row.customer_phone, shippingAddress: row.shipping_address, items, totalAmount: row.total_amount, paymentId: row.payment_id, status: row.status, courierName: row.courier_name, trackingNumber: row.tracking_number, trackingUrl: row.tracking_url, estimatedDelivery: row.estimated_delivery, trackingToken: row.tracking_token, createdAt: row.created_at, updatedAt: row.updated_at };
+  return { id: row.id, orderNumber: row.order_number, customerName: row.customer_name, customerEmail: row.customer_email, customerPhone: row.customer_phone, shippingAddress: row.shipping_address, items, totalAmount: row.total_paise == null ? row.total_amount : row.total_paise / 100, paymentId: row.payment_id, status: row.status, courierName: row.courier_name, trackingNumber: row.tracking_number, trackingUrl: row.tracking_url, estimatedDelivery: row.estimated_delivery, trackingToken: row.tracking_token, createdAt: row.created_at, updatedAt: row.updated_at };
 }
 
-export default {
+const catalogWorker = {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(expireCheckoutReservations(env.DB));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+    if (url.pathname.startsWith("/internal/checkout/")) {
+      if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
+      try {
+        return await handleCheckout(request, env, url);
+      } catch (error) {
+        if (error instanceof SyntaxError) return json({ error: "Invalid JSON." }, 400);
+        console.error("Checkout Worker operation failed", error instanceof Error ? error.name : "UnknownError");
+        return json({ error: "Checkout storage unavailable." }, 503);
+      }
+    }
     const create = url.pathname === "/admin/products" && request.method === "POST";
     const update = url.pathname.startsWith("/admin/products/") && request.method === "PUT";
     const remove = url.pathname.startsWith("/admin/products/") && request.method === "DELETE";
@@ -92,33 +116,14 @@ export default {
     const createProject = url.pathname === "/admin/projects" && request.method === "POST";
     const updateProject = url.pathname.startsWith("/admin/projects/") && request.method === "PUT";
     const removeProject = url.pathname.startsWith("/admin/projects/") && request.method === "DELETE";
-    const createOrder = url.pathname === "/orders" && request.method === "POST";
     const updateOrder = url.pathname.startsWith("/admin/orders/") && request.method === "PUT";
-    if (request.method !== "GET" && !create && !update && !remove && !upload && !createProject && !updateProject && !removeProject && !createOrder && !updateOrder) return json({ error: "Method not allowed" }, 405);
-
-    if (url.pathname === "/orders" && request.method === "POST") {
-      if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
-      const body = await request.json();
-      const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
-      const customerEmail = typeof body.customerEmail === "string" ? body.customerEmail.trim().toLowerCase() : "";
-      const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.trim() : "";
-      const shippingAddress = typeof body.shippingAddress === "string" ? body.shippingAddress.trim() : "";
-      const items = Array.isArray(body.items) ? body.items : [];
-      const totalAmount = Number(body.totalAmount);
-      if (!customerName || !customerEmail || !customerPhone || !shippingAddress || !items.length || !Number.isFinite(totalAmount) || totalAmount <= 0 || typeof body.paymentId !== "string" || !body.paymentId || typeof body.trackingToken !== "string" || body.trackingToken.length < 20) return json({ error: "Invalid order details." }, 400);
-      const existing = await env.DB.prepare("SELECT * FROM orders WHERE payment_id = ?").bind(body.paymentId).first();
-      if (existing) return json(mapOrder(existing));
-      const id = crypto.randomUUID();
-      const orderNumber = `TRD-${Date.now().toString(36).toUpperCase()}-${crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase().slice(-4)}`;
-      await env.DB.prepare("INSERT INTO orders (id, order_number, user_id, customer_name, customer_email, customer_phone, shipping_address, items, total_amount, payment_id, razorpay_order_id, tracking_token) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(id, orderNumber, typeof body.userId === "string" ? body.userId : null, customerName, customerEmail, customerPhone, shippingAddress, JSON.stringify(items), Math.round(totalAmount), body.paymentId, typeof body.razorpayOrderId === "string" ? body.razorpayOrderId : null, body.trackingToken).run();
-      const order = await env.DB.prepare("SELECT * FROM orders WHERE id = ?").bind(id).first();
-      return json(mapOrder(order), 201);
-    }
+    if (request.method !== "GET" && !create && !update && !remove && !upload && !createProject && !updateProject && !removeProject && !updateOrder) return json({ error: "Method not allowed" }, 405);
     if (url.pathname === "/orders/mine" && request.method === "GET") {
       if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
       const email = url.searchParams.get("email")?.trim().toLowerCase();
-      if (!email) return json({ error: "Email is required." }, 400);
-      const { results } = await env.DB.prepare("SELECT * FROM orders WHERE customer_email = ? ORDER BY created_at DESC").bind(email).all();
+      const userId = url.searchParams.get("userId")?.trim();
+      if (!email || !userId) return json({ error: "Customer identity is required." }, 400);
+      const { results } = await env.DB.prepare("SELECT * FROM orders WHERE user_id = ? AND customer_email = ? ORDER BY created_at DESC").bind(userId, email).all();
       return json(results.map(mapOrder));
     }
     if (url.pathname === "/orders/track" && request.method === "GET") {
@@ -205,26 +210,32 @@ export default {
       if (!object) return json({ error: "Image not found" }, 404);
       const headers = new Headers(corsHeaders);
       object.writeHttpMetadata(headers);
+      headers.set("X-Content-Type-Options", "nosniff");
       headers.set("etag", object.httpEtag);
       headers.set("Cache-Control", "public, max-age=31536000, immutable");
       return new Response(object.body, { headers });
     }
     if (upload) {
       if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
+      const maxBytes = 5 * 1024 * 1024;
+      if (Number(request.headers.get("Content-Length")) > maxBytes + 16_384) return json({ error: "Image exceeds 5 MB." }, 413);
       const formData = await request.formData();
       const file = formData.get("file");
-      if (!file || typeof file !== "object" || !("arrayBuffer" in file) || typeof file.type !== "string" || !file.type.startsWith("image/")) {
-        return json({ error: "Please select an image file." }, 400);
+      if (!file || typeof file !== "object" || !("arrayBuffer" in file) || file.size > maxBytes) {
+        return json({ error: "Select a PNG, JPEG or WebP image up to 5 MB." }, 400);
       }
       const productImages = env[productImagesBinding];
       if (!productImages) {
         return json({ error: `R2 binding ${productImagesBinding} is not configured on this Worker.` }, 500);
       }
       try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const contentType = imageFormat(bytes);
+        if (!contentType) return json({ error: "Only PNG, JPEG and WebP images are supported." }, 415);
         const safeName = (file.name || "image").replace(/[^a-zA-Z0-9._-]/g, "-");
-        const key = `products/${Date.now()}-${safeName}`;
-        await productImages.put(key, await file.arrayBuffer(), {
-          httpMetadata: { contentType: file.type },
+        const key = `products/${crypto.randomUUID()}-${safeName.slice(0, 120)}`;
+        await productImages.put(key, bytes, {
+          httpMetadata: { contentType },
         });
         return json({ success: true, key, url: imageUrl(url.origin, key) }, 201);
       } catch (error) {
@@ -259,9 +270,16 @@ export default {
       if (!isAdmin(request, env)) return json({ error: "Unauthorized" }, 401);
       const id = decodeURIComponent(url.pathname.slice("/admin/products/".length));
       if (!(await env.DB.prepare("SELECT id FROM products WHERE id = ?").bind(id).first())) return json({ error: "Product not found" }, 404);
-      await env.DB.batch([env.DB.prepare("DELETE FROM product_images WHERE product_id = ?").bind(id), env.DB.prepare("DELETE FROM products WHERE id = ?").bind(id)]);
+      try {
+        await env.DB.batch([env.DB.prepare("DELETE FROM product_images WHERE product_id = ?").bind(id), env.DB.prepare("DELETE FROM products WHERE id = ?").bind(id)]);
+      } catch (error) {
+        if (String(error).includes("checkout_product_reserved")) return json({ error: "This product is in an active checkout." }, 409);
+        throw error;
+      }
       return json({ success: true });
     }
     return json({ error: "Not found" }, 404);
   },
 };
+
+export default catalogWorker;

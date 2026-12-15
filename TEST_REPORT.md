@@ -1,6 +1,25 @@
 # THREEDITRON test report
 
-14 December 2026 · Windows · Node.js 20.20.2 · local audit branches
+## Remediation verification · 15 December 2026
+
+Re-run on Windows with Node.js 20.20.2, Node.js 22.23.5 and Next.js 16.5.1 on the local audit branches. The frontend build used a loopback catalogue URL and explicitly disabled the transactional features. The browser suite supplied synthetic catalogue data through a local fixture. The backend auth suite used a disposable SQLite database.
+
+| Check | Result |
+| --- | --- |
+| Frontend and Worker automated suites | All 20 passed on Node 20. The 10 tests without SQLite passed on Node 22. The remaining 10 require a Node 22 build of the installed `better-sqlite3` native module. |
+| Express authentication and STL estimate suites | 11 auth and 3 STL tests passed on Node 20. The auth fixture timed out during the initial concurrent run and passed on a separate retry. |
+| Next.js production build | Passed all 44 static generation tasks on Node 20 and 22. The build reported the `middleware` file convention deprecation. |
+| TypeScript and ESLint | Both passed with no diagnostics using the installed CLI entry points. |
+| Chrome catalogue suite | Passed on Node 20 and 22 at 320, 375, 390, 768, 1024, 1440 and 1920 px on home, catalogue, product detail and contact. Search, enquiry prefill, disabled transactional routes and the absence of uncaught page errors passed. |
+| Lighthouse | No new scores. The local Chrome debugging connection failed during Lighthouse startup. |
+
+Run both frontend suites with `node --test tests/pre-production.test.mjs tests/checkout-intents.test.mjs`. Run the backend auth suite separately if its startup deadline is exceeded. The local Chrome harness is `node tests/catalogue-browser.mjs` after a catalogue-only production build. It expects `playwright-core` under `coverage/qa-browser-tools/node_modules` and accepts a Chrome executable through `QA_CHROME_PATH`.
+
+The [launch checklist](PRODUCTION_LAUNCH_CHECKLIST.md) tracks staging sign-off and provider checks. Live provider calls, external mail, production databases and the full Node 22 test suite remain unverified.
+
+## Initial audit baseline · 14 December 2026
+
+Windows · Node.js 20.20.2 · local audit branches
 
 ## Counts and build gates
 

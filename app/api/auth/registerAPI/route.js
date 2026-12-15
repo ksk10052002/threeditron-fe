@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
+import { siteFeatures } from "@/lib/site-features";
+import { authCookieForRequest } from "@/lib/auth-cookie";
+import { readRequestText, sameOrigin } from "@/lib/checkout-server";
 
 export async function POST(req) {
+  if (!siteFeatures().registration) return NextResponse.json({ message: "Customer registration is unavailable." }, { status: 403 });
+  if (!sameOrigin(req)) return NextResponse.json({ message: "Request origin is not allowed." }, { status: 403 });
   try {
-    const { name, email, password } = await req.json();
+    const { name, email, password } = JSON.parse((await readRequestText(req, 4000)).toString("utf8")) ?? {};
     if (!name || !email || !password) {
       return NextResponse.json(
         { message: "Name, email and password are required" },
@@ -23,25 +28,22 @@ export async function POST(req) {
     if (!response.ok) {
       const errorData = await response.json();
 
-      console.log("Backend error:", errorData);
-
       return NextResponse.json(
         { message: errorData.message },
         { status: response.status },
       );
     }
     const data = await response.json();
-    console.log({ data });
     const cookies = response.headers.getSetCookie();
     const nextResponse = NextResponse.json({ data }, { status: 200 });
     for (const cookie of cookies) {
-      nextResponse.headers.append("Set-Cookie", cookie);
+      if (siteFeatures().customerLogin) nextResponse.headers.append("Set-Cookie", authCookieForRequest(cookie, req.url));
     }
     return nextResponse;
   } catch (error) {
     return NextResponse.json(
-      { message: error instanceof Error ? error.message : error.toString() },
-      { status: 500 },
+      { message: "Unable to create an account." },
+      { status: error instanceof RangeError ? 413 : error instanceof SyntaxError ? 400 : 503 },
     );
   }
 }
