@@ -43,7 +43,9 @@ export default function LoginPage() {
       }
       setUser(data.data.user);
       if (data.data.user.role?.toLowerCase() === "admin") {
-        router.push("/admin/products");
+        router.push("/admin");
+      } else if (data.data.user.emailVerified === false) {
+        router.push("/verify-email");
       } else {
         const redirectAfterLogin = localStorage.getItem("redirectAfterLogin");
         // Only allow an internal path so a saved value cannot redirect off-site.

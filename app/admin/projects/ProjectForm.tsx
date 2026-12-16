@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { FormEvent, useState } from "react";
 import type { Project } from "@/app/projects/data";
+import { AdminLabel, adminField, adminPanel, adminPrimary } from "../admin-ui";
 
 export type AdminProject = Project & { slug: string; isPublished?: boolean };
 type Draft = Omit<AdminProject, "tech" | "features" | "images" | "bom"> & { tech: string; features: string; images: string[]; bom: string };
@@ -49,16 +50,34 @@ export default function ProjectForm({ project, onSaved }: { project?: AdminProje
     finally { setUploading(false); }
   };
 
-  const input = "w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500";
-  return <form onSubmit={submit} className="space-y-4 rounded-2xl border border-yellow-500/20 bg-zinc-950 p-5 sm:p-6">
-    <div className="grid gap-4 sm:grid-cols-2"><input required placeholder="Project title" value={form.title} onChange={(e) => update("title", e.target.value)} className={input} /><input placeholder="URL slug (automatic if blank)" value={form.slug} onChange={(e) => update("slug", e.target.value)} className={input} /></div>
-    <div className="grid gap-4 sm:grid-cols-3"><select value={form.category} onChange={(e) => update("category", e.target.value as Draft["category"])} className={input}>{categories.map((x) => <option key={x}>{x}</option>)}</select><select value={form.status} onChange={(e) => update("status", e.target.value as Draft["status"])} className={input}>{statuses.map((x) => <option key={x}>{x}</option>)}</select><select value={form.difficulty} onChange={(e) => update("difficulty", e.target.value as Draft["difficulty"])} className={input}>{difficulties.map((x) => <option key={x}>{x}</option>)}</select></div>
-    <textarea required placeholder="Short description" value={form.description} onChange={(e) => update("description", e.target.value)} className={`${input} min-h-20`} /><textarea required placeholder="Full project overview" value={form.details} onChange={(e) => update("details", e.target.value)} className={`${input} min-h-28`} />
-    <div className="grid gap-4 sm:grid-cols-2"><textarea placeholder="Technologies, one per line" value={form.tech} onChange={(e) => update("tech", e.target.value)} className={`${input} min-h-28`} /><textarea placeholder="Features, one per line" value={form.features} onChange={(e) => update("features", e.target.value)} className={`${input} min-h-28`} /></div>
-    <textarea placeholder="BOM: item | quantity | optional link (one per line)" value={form.bom} onChange={(e) => update("bom", e.target.value)} className={`${input} min-h-28`} />
-    <input type="url" placeholder="Video URL (optional)" value={form.video} onChange={(e) => update("video", e.target.value)} className={input} /><textarea placeholder="Schematics / implementation notes" value={form.schematics} onChange={(e) => update("schematics", e.target.value)} className={`${input} min-h-24`} /><textarea placeholder="Firmware / code snippet" value={form.codeSnippet} onChange={(e) => update("codeSnippet", e.target.value)} className={`${input} min-h-36 font-mono`} />
+  const input = adminField;
+  return <form onSubmit={submit} className={`${adminPanel} space-y-4 p-4 sm:p-5`}>
+    <div className="grid gap-4 sm:grid-cols-2">
+      <AdminLabel label="Project title"><input required value={form.title} onChange={(e) => update("title", e.target.value)} className={input} /></AdminLabel>
+      <AdminLabel label="URL slug"><input placeholder="Automatic if blank" value={form.slug} onChange={(e) => update("slug", e.target.value)} className={input} /></AdminLabel>
+    </div>
+    <div className="grid gap-4 sm:grid-cols-3">
+      <AdminLabel label="Category"><select value={form.category} onChange={(e) => update("category", e.target.value as Draft["category"])} className={`${input} capitalize`}>{categories.map((x) => <option key={x}>{x}</option>)}</select></AdminLabel>
+      <AdminLabel label="Status"><select value={form.status} onChange={(e) => update("status", e.target.value as Draft["status"])} className={input}>{statuses.map((x) => <option key={x}>{x}</option>)}</select></AdminLabel>
+      <AdminLabel label="Difficulty"><select value={form.difficulty} onChange={(e) => update("difficulty", e.target.value as Draft["difficulty"])} className={input}>{difficulties.map((x) => <option key={x}>{x}</option>)}</select></AdminLabel>
+    </div>
+    <AdminLabel label="Short description"><textarea required value={form.description} onChange={(e) => update("description", e.target.value)} className={`${input} min-h-20`} /></AdminLabel>
+    <AdminLabel label="Full project overview"><textarea required value={form.details} onChange={(e) => update("details", e.target.value)} className={`${input} min-h-28`} /></AdminLabel>
+    <details className="rounded-xl border border-white/10 px-3 py-2.5" onInvalidCapture={(event) => { event.currentTarget.open = true; }}>
+      <summary className="cursor-pointer text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-yellow-400">Technical details and video</summary>
+      <div className="mt-4 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <AdminLabel label="Technologies"><textarea placeholder="One per line" value={form.tech} onChange={(e) => update("tech", e.target.value)} className={`${input} min-h-24`} /></AdminLabel>
+          <AdminLabel label="Features"><textarea placeholder="One per line" value={form.features} onChange={(e) => update("features", e.target.value)} className={`${input} min-h-24`} /></AdminLabel>
+        </div>
+        <AdminLabel label="Bill of materials"><textarea placeholder="Item | quantity | optional link (one item per line)" value={form.bom} onChange={(e) => update("bom", e.target.value)} className={`${input} min-h-24`} /></AdminLabel>
+        <AdminLabel label="Video URL"><input type="url" value={form.video} onChange={(e) => update("video", e.target.value)} className={input} /></AdminLabel>
+        <AdminLabel label="Schematics and notes"><textarea value={form.schematics} onChange={(e) => update("schematics", e.target.value)} className={`${input} min-h-24`} /></AdminLabel>
+        <AdminLabel label="Firmware or code"><textarea value={form.codeSnippet} onChange={(e) => update("codeSnippet", e.target.value)} className={`${input} min-h-28 font-mono`} /></AdminLabel>
+      </div>
+    </details>
     <div><label className="mb-2 block text-sm font-medium text-zinc-300">Project images</label><input type="file" accept="image/*" multiple disabled={uploading} onChange={(e) => void upload(e.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black" />{form.images.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{form.images.map((url) => <div key={url} className="relative"><Image width={640} height={480} unoptimized src={url} alt="Project preview" className="h-20 w-full rounded object-cover" /><button type="button" onClick={() => update("images", form.images.filter((image) => image !== url))} className="absolute right-1 top-1 rounded bg-black/80 px-1.5 py-0.5 text-xs">×</button></div>)}</div>}</div>
     <label className="flex items-center gap-2 text-sm text-zinc-300"><input type="checkbox" checked={form.isPublished ?? true} onChange={(e) => update("isPublished", e.target.checked)} className="accent-yellow-500" />Publish on Projects page</label>
-    <button disabled={saving || uploading} className="w-full rounded-lg bg-yellow-500 px-4 py-3 text-sm font-bold text-black disabled:opacity-60">{saving ? "Saving…" : project ? "Save changes" : "Create project"}</button>{message && <p className="text-sm text-yellow-500">{message}</p>}
+    <button disabled={saving || uploading} className={`${adminPrimary} w-full`}>{saving ? "Saving…" : project ? "Save changes" : "Create project"}</button>{message && <p role="status" className="text-sm text-yellow-300">{message}</p>}
   </form>;
 }

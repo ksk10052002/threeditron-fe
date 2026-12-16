@@ -125,7 +125,7 @@ export default function Navbar() {
               {isAdmin && (
                 <div className="flex items-center gap-2">
                   <Link
-                    href="/admin/products"
+                    href="/admin"
                     className="rounded-lg border border-yellow-500/60 px-3 py-2 font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
                   >
                     Products Admin
@@ -186,7 +186,7 @@ export default function Navbar() {
               {isAdmin && (
                 <div className="mb-2 grid grid-cols-2 gap-2">
                   <Link
-                    href="/admin/products"
+                    href="/admin"
                     onClick={() => setIsMenuOpen(false)}
                     className="block rounded-lg border border-yellow-500/60 px-3 py-2 text-center text-sm font-semibold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
                   >

@@ -5,32 +5,33 @@ import { useAuth } from "../context/AuthContext";
 import Link from "next/link";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useSiteFeatures } from "../context/SiteFeaturesContext";
 
 export default function SignUpPage() {
-  // register now accepts (email, password, username?)
   const { setUser } = useAuth();
+  const { customerLogin } = useSiteFeatures();
 
-  const [username, setUsername] = useState(""); // ← new state
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPwd, setConfirmPwd] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState<string>("");
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    // basic validation
+    if (submitting) return;
     if (!username || !email || !password.trim() || !confirmPwd.trim()) {
       setError("All fields are required.");
       return;
     }
-    console.log("before password check");
     if (password !== confirmPwd) {
       setError("Passwords do not match.");
-      console.log("Password didnt matched");
       return;
     }
+    setSubmitting(true);
     try {
       setError("");
 
@@ -59,20 +60,17 @@ export default function SignUpPage() {
         return;
       }
 
-      setUser(user);
-      const redirectAfterLogin = localStorage.getItem("redirectAfterLogin");
-      // Only allow an internal path so a saved value cannot redirect off-site.
-      const destination =
-        redirectAfterLogin?.startsWith("/") &&
-        !redirectAfterLogin.startsWith("//")
-          ? redirectAfterLogin
-          : "/";
-
-      localStorage.removeItem("redirectAfterLogin");
-      router.push(destination);
-    } catch (error) {
-      console.error("Registration failed:", error);
+      if (customerLogin) {
+        setUser(user);
+        const delivery = data.data.verificationEmailSent ? "sent" : "failed";
+        router.push(`/verify-email?delivery=${delivery}`);
+      } else {
+        router.push("/shop");
+      }
+    } catch {
       setError("Unable to create your account. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
   return (
@@ -168,9 +166,10 @@ export default function SignUpPage() {
 
           <button
             type="submit"
-            className="w-full bg-yellow-500 text-black py-2 rounded-xl font-bold hover:bg-yellow-400 transition"
+            disabled={submitting}
+            className="w-full bg-yellow-500 text-black py-2 rounded-xl font-bold hover:bg-yellow-400 transition disabled:opacity-50"
           >
-            Register
+            {submitting ? "Creating account…" : "Register"}
           </button>
 
           <p className="mt-4 text-center text-sm text-gray-400">

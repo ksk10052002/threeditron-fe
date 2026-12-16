@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { AdminHeading, AdminLabel, adminButton, adminField, adminPanel, adminPrimary } from "../../admin-ui";
 import { FormEvent, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
@@ -101,12 +102,12 @@ export default function EditProductPage() {
   };
 
   if (isLoading) {
-    return <section className="min-h-screen bg-black px-4 py-12 text-white">Loading product…</section>;
+    return <p role="status" className={`${adminPanel} p-5 text-sm text-zinc-400`}>Loading product…</p>;
   }
 
   if (!product) {
     return (
-      <section className="min-h-screen bg-black px-4 py-12 text-white">
+      <section className={`${adminPanel} p-5`}>
         <p className="text-yellow-500">{message || "Product not found."}</p>
         <Link href="/admin/products" className="mt-4 inline-block text-sm text-white underline">Back to products</Link>
       </section>
@@ -114,28 +115,25 @@ export default function EditProductPage() {
   }
 
   return (
-    <section className="min-h-screen bg-black px-4 py-12 text-white sm:px-6">
-      <div className="mx-auto max-w-2xl">
-        <Link href="/admin/products" className="text-sm font-semibold text-yellow-500 hover:underline">← Back to products</Link>
-        <p className="mt-8 text-xs font-bold uppercase tracking-[0.2em] text-yellow-500">Admin catalog</p>
-        <h1 className="mt-2 text-3xl font-black">Edit product</h1>
+    <section className="max-w-3xl">
+        <AdminHeading title="Edit product" description={product.name} action={<Link href="/admin/products" className={adminButton}>Back to products</Link>} />
 
-        <form onSubmit={handleSubmit} className="mt-8 rounded-2xl border border-yellow-500/20 bg-zinc-950 p-5 sm:p-6">
+        <form onSubmit={handleSubmit} className={`${adminPanel} p-4 sm:p-5`}>
           <div className="space-y-4">
-            <input required placeholder="Product name" value={product.name} onChange={(event) => updateProduct("name", event.target.value)} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-            <input required placeholder="URL slug" value={product.slug} onChange={(event) => updateProduct("slug", event.target.value)} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-            <select value={product.category} onChange={(event) => updateProduct("category", event.target.value)} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500">
+            <AdminLabel label="Product name"><input required value={product.name} onChange={(event) => updateProduct("name", event.target.value)} className={adminField} /></AdminLabel>
+            <AdminLabel label="URL slug"><input required value={product.slug} onChange={(event) => updateProduct("slug", event.target.value)} className={adminField} /></AdminLabel>
+            <AdminLabel label="Category"><select value={product.category} onChange={(event) => updateProduct("category", event.target.value)} className={`${adminField} capitalize`}>
               {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-            </select>
+            </select></AdminLabel>
             <div className="grid grid-cols-2 gap-3">
-              <input required min="0" type="number" placeholder="Price" value={product.price} onChange={(event) => updateProduct("price", Number(event.target.value))} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-              <input required min="0" type="number" placeholder="Stock" value={product.stock} onChange={(event) => updateProduct("stock", Number(event.target.value))} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
+              <AdminLabel label="Price (₹)"><input required min="0" type="number" value={product.price} onChange={(event) => updateProduct("price", Number(event.target.value))} className={adminField} /></AdminLabel>
+              <AdminLabel label="Stock quantity"><input required min="0" type="number" value={product.stock} onChange={(event) => updateProduct("stock", Number(event.target.value))} className={adminField} /></AdminLabel>
             </div>
-            <textarea placeholder="Description" value={product.description ?? ""} onChange={(event) => updateProduct("description", event.target.value)} className="min-h-20 w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-            <textarea placeholder="Specifications, one per line" value={product.specs.join("\n")} onChange={(event) => updateProduct("specs", event.target.value.split("\n").map((spec) => spec.trim()).filter(Boolean))} className="min-h-24 w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
+            <AdminLabel label="Description"><textarea value={product.description ?? ""} onChange={(event) => updateProduct("description", event.target.value)} className={`${adminField} min-h-20`} /></AdminLabel>
+            <AdminLabel label="Specifications"><textarea placeholder="One per line" value={product.specs.join("\n")} onChange={(event) => updateProduct("specs", event.target.value.split("\n").map((spec) => spec.trim()).filter(Boolean))} className={`${adminField} min-h-24`} /></AdminLabel>
             <div>
-              <label className="mb-2 block text-sm font-medium text-zinc-300">Product images</label>
-              <input type="file" accept="image/*" multiple disabled={isUploading} onChange={(event) => void uploadImages(event.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black disabled:opacity-60" />
+              <label htmlFor="edit-product-images" className="mb-2 block text-xs font-medium text-zinc-300">Product images</label>
+              <input id="edit-product-images" type="file" accept="image/*" multiple disabled={isUploading} onChange={(event) => void uploadImages(event.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black disabled:opacity-60" />
               {isUploading && <p className="mt-2 text-xs text-zinc-400">Uploading images…</p>}
               {(product.images?.length ?? 0) > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{product.images?.map((url) => <div key={url} className="relative"><Image width={640} height={480} unoptimized src={url} alt="Product preview" className="h-20 w-full rounded object-cover" /><button type="button" onClick={() => updateProduct("images", (product.images ?? []).filter((image) => image !== url))} className="absolute right-1 top-1 rounded bg-black/80 px-1.5 py-0.5 text-xs text-white">×</button></div>)}</div>}
             </div>
@@ -143,13 +141,12 @@ export default function EditProductPage() {
               <input type="checkbox" checked={product.isPublished ?? true} onChange={(event) => updateProduct("isPublished", event.target.checked)} className="accent-yellow-500" />
               Publish in Shop
             </label>
-            <button disabled={isSaving || isUploading} className="w-full rounded-lg bg-yellow-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-yellow-400 disabled:cursor-not-allowed disabled:opacity-60">
+            <button disabled={isSaving || isUploading} className={`${adminPrimary} w-full`}>
               {isSaving ? "Saving…" : "Save changes"}
             </button>
-            {message && <p className="text-sm text-yellow-500">{message}</p>}
+            {message && <p role="status" className="text-sm text-yellow-300">{message}</p>}
           </div>
         </form>
-      </div>
     </section>
   );
 }

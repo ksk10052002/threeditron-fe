@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { Box, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { AdminBadge, AdminHeading, AdminLabel, adminButton, adminField, adminPanel, adminPrimary, formatInr } from "../admin-ui";
 
 type Product = {
   id: string;
@@ -46,16 +48,21 @@ export default function AdminProductsPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [listMessage, setListMessage] = useState("");
   const [message, setMessage] = useState("");
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
 
   const loadProducts = useCallback(async () => {
     setIsLoading(true);
-    const response = await fetch("/api/admin/products", { cache: "no-store" });
-    const data = await response.json();
-
-    if (response.ok) setProducts(data);
-    else setMessage(data.error || "Unable to load products.");
-
-    setIsLoading(false);
+    try {
+      const response = await fetch("/api/admin/products", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data)) throw new Error(data.error || "Unable to load products.");
+      setProducts(data);
+    } catch (error) {
+      setListMessage(error instanceof Error ? error.message : "Unable to load products.");
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -95,31 +102,28 @@ export default function AdminProductsPage() {
     setIsSaving(true);
     setMessage("");
 
-    const response = await fetch("/api/admin/products", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        slug: form.slug || createSlug(form.name),
-        price: Number(form.price),
-        stock: Number(form.stock),
-        specs: form.specs
-          .split("\n")
-          .map((spec) => spec.trim())
-          .filter(Boolean),
-      }),
-    });
-    const data = await response.json();
-
-    if (!response.ok) {
-      setMessage(data.error || "Unable to create the product.");
-    } else {
+    try {
+      const response = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...form,
+          slug: form.slug || createSlug(form.name),
+          price: Number(form.price),
+          stock: Number(form.stock),
+          specs: form.specs.split("\n").map((spec) => spec.trim()).filter(Boolean),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Unable to create the product.");
       setForm(emptyForm);
       setMessage("Product created.");
       await loadProducts();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to create the product.");
+    } finally {
+      setIsSaving(false);
     }
-
-    setIsSaving(false);
   };
 
   const uploadImages = async (files: FileList | null) => {
@@ -144,45 +148,49 @@ export default function AdminProductsPage() {
     }
   };
 
-  return (
-    <section className="min-h-screen bg-black px-4 py-12 text-white sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-yellow-500">
-          Admin catalog
-        </p>
-        <h1 className="mt-2 text-3xl font-black">Products</h1>
-        <p className="mt-2 text-sm text-zinc-400">
-          Create products here. Prices are in rupees and stock controls availability.
-        </p>
+  const keyword = query.trim().toLowerCase();
+  const visible = products.filter((product) => (!category || product.category === category) &&
+    [product.name, product.slug].some((text) => text.toLowerCase().includes(keyword)));
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="rounded-2xl border border-yellow-500/15 bg-zinc-950 p-5 sm:p-6">
-            <h2 className="text-lg font-bold">Current products</h2>
+  return (
+    <>
+        <AdminHeading title="Products" description="Manage listings, prices, and stock in your shop." action={<a href="#add-product" className={adminPrimary}><Plus size={17} /> Add product</a>} />
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+          <div className={`${adminPanel} min-w-0 p-4 sm:p-5`}>
+            <h2 className="text-lg font-semibold">Inventory <span className="ml-1 text-sm font-normal text-zinc-400">{isLoading ? "" : products.length}</span></h2>
+            <div className="mt-4 grid gap-2 min-[430px]:grid-cols-[minmax(0,1fr)_155px]">
+              <label className="relative"><span className="sr-only">Search products</span><Search size={16} className="pointer-events-none absolute top-3 left-3 text-zinc-500" />
+                <input className={`${adminField} pl-9`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products" />
+              </label>
+              <label><span className="sr-only">Filter by category</span>
+                <select className={`${adminField} capitalize`} value={category} onChange={(event) => setCategory(event.target.value)}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select>
+              </label>
+            </div>
             {listMessage && <p role="status" className="mt-3 text-sm text-yellow-500">{listMessage}</p>}
             {isLoading ? (
               <p className="mt-4 text-sm text-zinc-500">Loading products…</p>
-            ) : products.length === 0 ? (
-              <p className="mt-4 text-sm text-zinc-500">No products added yet.</p>
+            ) : visible.length === 0 ? (
+              <p className="mt-4 text-sm text-zinc-400">{products.length ? "No products match your filters." : "No products added yet."}</p>
             ) : (
               <div className="mt-4 divide-y divide-zinc-800">
-                {products.map((product) => (
-                  <div key={product.id} className="flex items-center justify-between gap-4 py-4">
-                    <div>
-                      <p className="font-semibold">{product.name}</p>
-                      <p className="mt-1 text-xs capitalize text-zinc-500">
-                        {product.category} · {product.stock} in stock
-                      </p>
+                {visible.map((product) => (
+                  <div key={product.id} className="flex flex-wrap items-center gap-3 py-4">
+                    <div className="flex min-w-0 grow items-center gap-3">
+                      <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-white/5 text-zinc-400"><Box size={18} /></span>
+                      <div className="min-w-0"><p className="break-words text-sm font-semibold">{product.name}</p><p className="mt-1 text-xs capitalize text-zinc-400">{product.category} · {product.stock} in stock</p></div>
                     </div>
-                    <div className="flex items-center gap-4">
-                      <span className="font-bold text-yellow-500">₹{product.price}</span>
+                    <div className="ml-auto flex flex-wrap items-center gap-2">
+                      <AdminBadge tone={product.isPublished === false ? "neutral" : "success"}>{product.isPublished === false ? "Draft" : "Published"}</AdminBadge>
+                      <span className="text-sm font-semibold tabular-nums">{formatInr(product.price)}</span>
                       <Link
                         href={`/admin/products/${product.id}`}
-                        className="rounded-md border border-yellow-500/50 px-3 py-1.5 text-xs font-bold text-yellow-500 transition hover:bg-yellow-500 hover:text-black"
+                        aria-label={`Edit ${product.name}`}
+                        className={adminButton}
                       >
-                        Edit
+                        <Pencil size={14} />
                       </Link>
-                      <button type="button" disabled={deletingId !== null} onClick={() => void deleteProduct(product)} aria-label={`Delete ${product.name}`} className="rounded-md border border-red-500/50 px-3 py-1.5 text-xs font-bold text-red-400 transition hover:bg-red-600 hover:text-white disabled:opacity-50">
-                        {deletingId === product.id ? "Deleting…" : "Delete"}
+                      <button type="button" disabled={deletingId !== null} onClick={() => void deleteProduct(product)} aria-label={`Delete ${product.name}`} className={`${adminButton} text-red-300 hover:bg-red-400/10`}>
+                        {deletingId === product.id ? "…" : <Trash2 size={14} />}
                       </button>
                     </div>
                   </div>
@@ -191,23 +199,23 @@ export default function AdminProductsPage() {
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="rounded-2xl border border-yellow-500/20 bg-zinc-950 p-5 sm:p-6">
+          <form id="add-product" onSubmit={handleSubmit} className={`${adminPanel} scroll-mt-4 p-4 sm:p-5`}>
             <h2 className="text-lg font-bold">Add product</h2>
             <div className="mt-5 space-y-4">
-              <input required placeholder="Product name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-              <input placeholder="URL slug (auto-created if blank)" value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-              <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500">
+              <AdminLabel label="Product name"><input required placeholder="Product name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} className={adminField} /></AdminLabel>
+              <AdminLabel label="URL slug"><input placeholder="URL slug (auto-created if blank)" value={form.slug} onChange={(event) => setForm({ ...form, slug: event.target.value })} className={adminField} /></AdminLabel>
+              <AdminLabel label="Category"><select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className={adminField}>
                 {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-              </select>
+              </select></AdminLabel>
               <div className="grid grid-cols-2 gap-3">
-                <input required min="0" type="number" placeholder="Price" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-                <input required min="0" type="number" placeholder="Stock" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} className="w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
+                <AdminLabel label="Price (₹)"><input required min="0" type="number" placeholder="Price" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} className={adminField} /></AdminLabel>
+                <AdminLabel label="Stock quantity"><input required min="0" type="number" placeholder="Stock" value={form.stock} onChange={(event) => setForm({ ...form, stock: event.target.value })} className={adminField} /></AdminLabel>
               </div>
-              <textarea placeholder="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className="min-h-20 w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
-              <textarea placeholder="Specifications, one per line" value={form.specs} onChange={(event) => setForm({ ...form, specs: event.target.value })} className="min-h-24 w-full rounded-lg border border-zinc-700 bg-black px-3 py-2.5 text-sm outline-none focus:border-yellow-500" />
+              <AdminLabel label="Description"><textarea placeholder="Description" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} className={adminField + " min-h-20"} /></AdminLabel>
+              <AdminLabel label="Specifications"><textarea placeholder="Specifications, one per line" value={form.specs} onChange={(event) => setForm({ ...form, specs: event.target.value })} className={adminField + " min-h-24"} /></AdminLabel>
               <div>
-                <label className="mb-2 block text-sm font-medium text-zinc-300">Product images</label>
-                <input type="file" accept="image/*" multiple disabled={isUploading} onChange={(event) => void uploadImages(event.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black disabled:opacity-60" />
+                <label htmlFor="product-images" className="mb-2 block text-xs font-medium text-zinc-300">Product images</label>
+                <input id="product-images" type="file" accept="image/*" multiple disabled={isUploading} onChange={(event) => void uploadImages(event.target.files)} className="block w-full text-sm text-zinc-400 file:mr-3 file:rounded-md file:border-0 file:bg-yellow-500 file:px-3 file:py-2 file:font-bold file:text-black disabled:opacity-60" />
                 {isUploading && <p className="mt-2 text-xs text-zinc-400">Uploading images…</p>}
                 {form.images.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{form.images.map((url) => <div key={url} className="relative"><Image width={640} height={480} unoptimized src={url} alt="Product preview" className="h-20 w-full rounded object-cover" /><button type="button" onClick={() => setForm((current) => ({ ...current, images: current.images.filter((image) => image !== url) }))} className="absolute right-1 top-1 rounded bg-black/80 px-1.5 py-0.5 text-xs text-white">×</button></div>)}</div>}
               </div>
@@ -215,14 +223,13 @@ export default function AdminProductsPage() {
                 <input type="checkbox" checked={form.isPublished} onChange={(event) => setForm({ ...form, isPublished: event.target.checked })} className="accent-yellow-500" />
                 Publish in Shop after saving
               </label>
-              <button disabled={isSaving || isUploading} className="w-full rounded-lg bg-yellow-500 px-4 py-3 text-sm font-bold text-black transition hover:bg-yellow-400 disabled:cursor-not-allowed disabled:opacity-60">
+              <button disabled={isSaving || isUploading} className={`${adminPrimary} w-full`}>
                 {isSaving ? "Saving…" : "Create product"}
               </button>
-              {message && <p className="text-sm text-yellow-500">{message}</p>}
+              {message && <p role="status" className="text-sm text-yellow-300">{message}</p>}
             </div>
           </form>
         </div>
-      </div>
-    </section>
+    </>
   );
 }

@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Signup email verification
+
+Deploy the matching Express backend and set `FEATURE_REGISTRATION=true` and `FEATURE_CUSTOMER_LOGIN=true` in both services when registration is ready to open. The backend uses `VERIFICATION_GMAIL_APP_PASSWORD` when set. It can also use the existing `EMAIL_PASS` when `EMAIL_USER` is `threeditron.1005@gmail.com`. Gmail SMTP on port 465 requires an [App Password for the sender](https://support.google.com/mail/answer/185833).
+
+Register with an inbox you can access to check delivery. Enter the six-digit code on `/verify-email` within 10 minutes. If delivery fails, the account remains unverified and the customer can request a new code there.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

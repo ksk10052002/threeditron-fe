@@ -22,6 +22,7 @@ export async function POST(req) {
           "Content-Type": "application/json",
         },
         credentials: "include",
+        signal: AbortSignal.timeout(30_000),
         body: JSON.stringify({ name, email, password }),
       },
     );

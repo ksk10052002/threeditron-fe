@@ -4,6 +4,7 @@ import { Toaster } from "react-hot-toast";
 import Navbar from "./components/navbar";
 import Footer from "./components/footer";
 import Socials from "./components/Socials/page";
+import StorefrontFrame from "./components/StorefrontFrame";
 import type { Metadata } from "next";
 import { SiteFeaturesProvider } from "./context/SiteFeaturesContext";
 import { siteFeatures } from "@/lib/site-features";
@@ -111,7 +112,6 @@ export default function RootLayout({
         </head>
         <body className="antialiased bg-white">
           <SiteFeaturesProvider features={siteFeatures()}>
-          <Navbar />
           <Toaster
             position="top-center"
             toastOptions={{
@@ -123,12 +123,9 @@ export default function RootLayout({
             }}
             reverseOrder={false}
           />
-          <main>
-            <Socials />
+          <StorefrontFrame header={<Navbar />} footer={<Footer />} socials={<Socials />}>
             {children}
-          </main>
-
-          <Footer />
+          </StorefrontFrame>
           </SiteFeaturesProvider>
         </body>
       </html>

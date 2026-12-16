@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronRight, UsersRound } from "lucide-react";
+import { AdminBadge, AdminHeading, adminButton, adminPanel } from "../admin-ui";
 
 type Customer = { id: number; name: string; email: string; emailVerified: boolean };
 type CustomerPage = { customers: Customer[]; nextCursor: number | null };
@@ -22,20 +24,35 @@ export default function CustomersPage() {
     return () => controller.abort();
   }, [cursor]);
   const current = result?.cursor === cursor ? result : undefined;
-  return <section className="min-h-[50vh] bg-black p-6 text-white">
-    <h1 className="mb-4 text-2xl font-bold text-yellow-500">Customers</h1>
-    {!current ? <p role="status">Loading customers…</p> : current.error ? <p role="alert">{current.error}</p> : (
-      <>
-        <ul className="divide-y divide-zinc-800">
-          {current.page?.customers.map((customer) => <li key={customer.id} className="py-3">
-            <p className="font-semibold">{customer.name}</p>
-            <p className="break-words text-sm text-zinc-400">{customer.email} · {customer.emailVerified ? "Verified" : "Unverified"}</p>
-          </li>)}
-        </ul>
-        {current.page?.customers.length === 0 && <p>No customers on this page.</p>}
-        {cursor > 0 && <button className="mt-3 mr-4 text-yellow-500 underline" onClick={() => setCursor(0)}>First page</button>}
-        {current.page?.nextCursor != null && <button className="mt-3 text-yellow-500 underline" onClick={() => setCursor(current.page!.nextCursor!)}>Next page</button>}
-      </>
-    )}
-  </section>;
+  const customers = current?.page?.customers ?? [];
+  const nextCursor = current?.page?.nextCursor;
+
+  return (
+    <>
+      <AdminHeading title="Customers" description="Review registered accounts and email verification." />
+      <section className={adminPanel} aria-labelledby="customer-directory">
+        <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4 sm:px-5">
+          <UsersRound size={20} className="text-yellow-300" />
+          <h2 id="customer-directory" className="text-lg font-semibold">Customer directory</h2>
+        </div>
+        {!current ? <p role="status" className="p-5 text-sm text-zinc-400">Loading customers…</p> : current.error ? <p role="alert" className="p-5 text-sm text-red-300">{current.error}</p> : (
+          <>
+            {customers.length ? <ul className="divide-y divide-white/8">
+              {customers.map((customer) => (
+                <li key={customer.id} className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+                  <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-white/7 text-sm font-semibold text-zinc-200">{customer.name.trim().charAt(0).toUpperCase() || "?"}</span>
+                  <div className="min-w-0 flex-1"><p className="break-words text-sm font-semibold">{customer.name}</p><p className="break-all text-sm text-zinc-400">{customer.email}</p></div>
+                  <AdminBadge tone={customer.emailVerified ? "success" : "neutral"}>{customer.emailVerified ? "Verified" : "Unverified"}</AdminBadge>
+                </li>
+              ))}
+            </ul> : <p className="p-5 text-sm text-zinc-400">No customers on this page.</p>}
+            {(cursor > 0 || nextCursor != null) && <div className="flex flex-wrap gap-2 border-t border-white/10 px-4 py-3 sm:px-5">
+              {cursor > 0 && <button type="button" className={adminButton} onClick={() => setCursor(0)}>First page</button>}
+              {nextCursor != null && <button type="button" className={adminButton} onClick={() => setCursor(nextCursor)}>Next page <ChevronRight size={16} /></button>}
+            </div>}
+          </>
+        )}
+      </section>
+    </>
+  );
 }
