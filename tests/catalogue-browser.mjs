@@ -12,6 +12,7 @@ const app = `http://${address}:3427`;
 const upstream = `http://${address}:3426`;
 const chrome = process.env.QA_CHROME_PATH;
 const storefront = process.env.QA_STOREFRONT === "true";
+const cart = process.env.QA_CART === "true";
 const product = {
   id: "fixture-id", slug: "staging-figurine", name: "Staging figurine", category: "designs",
   description: "Catalogue fixture", price: 999, stock: 2, specs: ["PLA"], images: [],
@@ -38,7 +39,8 @@ const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "star
     ...process.env, CATALOG_WORKER_URL: upstream, CATALOG_WORKER_SECRET: "isolated-fixture",
     NEXT_PUBLIC_API_URL: upstream,
     FEATURE_REGISTRATION: String(storefront), FEATURE_CUSTOMER_LOGIN: String(storefront),
-    FEATURE_BUNDLED_CATALOGUE: String(storefront), FEATURE_CHECKOUT: "false",
+    FEATURE_CART: String(cart),
+    FEATURE_BUNDLED_CATALOGUE: String(storefront || cart), FEATURE_CHECKOUT: "false",
     FEATURE_PAYMENTS: "false", FEATURE_STL_UPLOADS: "false", FEATURE_QUOTES: "false",
     FEATURE_WHATSAPP_ENQUIRIES: "false",
   },
@@ -71,12 +73,43 @@ try {
 
   await page.goto(app + "/shop?search=figurine");
   await page.getByText("Staging figurine", { exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "Open shopping cart" }).count(), 0);
-  await page.getByRole("link", { name: "Enquire about this product" }).first().click();
-  await page.getByRole("textbox", { name: "Your message" }).waitFor();
-  assert.match(await page.getByRole("textbox", { name: "Your message" }).inputValue(), /Staging figurine/);
-  assert.equal(await page.getByRole("link", { name: /WhatsApp/ }).count(), 0);
-  console.log("PASS searchable catalogue and enquiry-only navigation");
+  if (cart) {
+    const openCart = page.getByRole("button", { name: "Open shopping cart" });
+    const closeCart = page.getByRole("button", { name: "Close shopping cart" });
+    const savedItems = () => page.evaluate(() => JSON.parse(localStorage.getItem("cartItems") || "[]"));
+    await page.getByRole("button", { name: "Add to Cart" }).click();
+    await page.getByRole("heading", { name: "Your Shopping Cart" }).waitFor();
+    await page.getByRole("button", { name: "Increase quantity of Staging figurine" }).click();
+    await page.getByRole("button", { name: "Increase quantity of Staging figurine" }).click();
+    assert.equal((await savedItems())[0].quantity, 2);
+    await page.getByRole("button", { name: "Decrease quantity of Staging figurine" }).click();
+    await closeCart.click();
+    await page.reload();
+    await openCart.click();
+    assert.equal((await savedItems())[0].quantity, 1);
+    await page.getByText("Online checkout is currently unavailable.").waitFor();
+
+    await page.goto(app + "/shop/staging-figurine");
+    await page.getByRole("link", { name: "Add to Cart" }).click();
+    await page.getByRole("heading", { name: "Your Shopping Cart" }).waitFor();
+    await page.waitForURL(app + "/shop");
+    assert.equal((await savedItems())[0].quantity, 2);
+    await page.goto(app + "/shop/custom-keychains");
+    await page.getByRole("link", { name: "Add to Cart" }).click();
+    await page.getByRole("heading", { name: "Your Shopping Cart" }).waitFor();
+    assert.equal((await savedItems()).find(({ product }) => product.id === "custom-keychains").preview, true);
+    await page.getByRole("button", { name: "Remove Custom Keychains" }).click();
+    await page.getByRole("button", { name: "Remove Staging figurine" }).click();
+    await page.getByText("Your cart is empty.").waitFor();
+    console.log("PASS cart from listing and detail, quantity limits, persistence and removal");
+  } else {
+    assert.equal(await page.getByRole("button", { name: "Open shopping cart" }).count(), 0);
+    await page.getByRole("link", { name: "Enquire about this product" }).first().click();
+    await page.getByRole("textbox", { name: "Your message" }).waitFor();
+    assert.match(await page.getByRole("textbox", { name: "Your message" }).inputValue(), /Staging figurine/);
+    assert.equal(await page.getByRole("link", { name: /WhatsApp/ }).count(), 0);
+    console.log("PASS searchable catalogue and enquiry-only navigation");
+  }
 
   for (const [route, expected] of [["/api/create-order", 503], ["/api/orders", 405],
     ["/api/uploads", 403], ["/api/order/complete", 401]]) {

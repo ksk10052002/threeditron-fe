@@ -11,12 +11,12 @@ import {
   Star,
 } from "lucide-react";
 import { type Product } from "../data";
-import { checkoutIsAvailable } from "@/lib/site-features";
+import { canAddToCart } from "@/lib/site-features";
 import { useSiteFeatures } from "@/app/context/SiteFeaturesContext";
 import ProductEnquiry from "@/app/components/ProductEnquiry";
 
 export default function ProductDetail({ product }: { product: Product }) {
-  const canCheckout = checkoutIsAvailable(useSiteFeatures());
+  const features = useSiteFeatures();
   const productImages =
     product?.image.filter((image) => image?.startsWith("/") || image?.startsWith("https://")) ?? [];
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -122,13 +122,12 @@ export default function ProductDetail({ product }: { product: Product }) {
               </ul>
             </div>
 
-            {canCheckout && product.catalogId && isInStock ? <Link
+            {canAddToCart(features, product) ? <Link
               href={`/shop?addToCart=${encodeURIComponent(product.id)}`}
-              aria-disabled={!isInStock}
-              className={`mt-6 flex items-center justify-center gap-2 rounded-xl px-5 py-3 font-bold transition ${isInStock ? "bg-yellow-500 text-black hover:bg-yellow-400" : "pointer-events-none bg-zinc-800 text-zinc-500"}`}
+              className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-yellow-500 px-5 py-3 font-bold text-black transition hover:bg-yellow-400"
             >
               <ShoppingCart size={18} />
-              {isInStock ? "Add to Cart" : "Out of Stock"}
+              Add to Cart
             </Link> : <div className="mt-6"><ProductEnquiry name={product.name} /></div>}
           </section>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
   ShoppingCart,
   Search,
@@ -13,53 +13,68 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
-import { useAuth } from "../context/AuthContext"; // ← added
-import { useRouter, useSearchParams } from "next/navigation"; // ← added
+import { useAuth } from "../context/AuthContext";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Product } from "./data";
 import { useSiteFeatures } from "@/app/context/SiteFeaturesContext";
-import { checkoutIsAvailable } from "@/lib/site-features";
+import { canAddToCart, checkoutIsAvailable } from "@/lib/site-features";
+import { emptyCart, parseCart, readCart, subscribeToCart, writeCart } from "@/lib/cart-storage";
 import ProductEnquiry from "@/app/components/ProductEnquiry";
 
 interface CartItem {
   product: Product;
   quantity: number;
+  preview: boolean;
 }
 
 const getProductImage = (product: Product) =>
   product.image.find((image) => image.startsWith("/") || image.startsWith("https://"));
 
 export default function ShopClient({ displayedProducts, unavailable }: { displayedProducts: Product[]; unavailable: boolean }) {
-  const canCheckout = checkoutIsAvailable(useSiteFeatures());
+  const features = useSiteFeatures();
+  const canCheckout = checkoutIsAvailable(features);
+  const cartEnabled = features.cart || canCheckout;
   const [activeCategory, setActiveCategory] = useState<string>("all");
-  const { isAuthenticated } = useAuth(); // ← use auth state
+  const { isAuthenticated } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const queuedProduct = canCheckout ? displayedProducts.find((product) => product.catalogId && product.id === searchParams.get("addToCart")) : undefined;
-  const [cart, setCart] = useState<CartItem[]>(() =>
-    queuedProduct && queuedProduct.stock > 0
-      ? [{ product: queuedProduct, quantity: 1 }]
-      : [],
-  );
-  const [isCartOpen, setIsCartOpen] = useState(
-    () => Boolean(queuedProduct && queuedProduct.stock > 0),
-  );
+  const queuedSlug = searchParams.get("addToCart");
+  const queuedProduct = displayedProducts.find((product) => product.id === queuedSlug && canAddToCart(features, product));
+  const storedCart = useSyncExternalStore(subscribeToCart, readCart, emptyCart);
+  const resolveCart = useCallback((value: string): CartItem[] => parseCart(value).flatMap((item) => {
+    const product = displayedProducts.find(({ id }) => id === item.product.id);
+    if (!product || !canAddToCart(features, product)) return [];
+    return [{ product, quantity: Math.min(product.stock, 20, item.quantity), preview: !product.catalogId }];
+  }), [displayedProducts, features]);
+  const cart = resolveCart(storedCart);
+  const [isCartOpen, setIsCartOpen] = useState(false);
   const searchTerm = searchParams.get("search") ?? "";
+
+  const handleAddToCart = useCallback((product: Product) => {
+    if (!canAddToCart(features, product)) return;
+    const current = resolveCart(readCart());
+    if (current.some((item) => item.product.id === product.id)) {
+      writeCart(current.map((item) => item.product.id === product.id
+        ? { ...item, quantity: Math.min(product.stock, 20, item.quantity + 1) }
+        : item));
+    } else {
+      writeCart([...current, { product, quantity: 1, preview: !product.catalogId }]);
+    }
+    setIsCartOpen(true);
+  }, [features, resolveCart]);
 
   useEffect(() => {
     if (!queuedProduct) return;
 
     const timer = window.setTimeout(() => {
-      if (queuedProduct.stock > 0) {
-        setCart((current) => current.some((item) => item.product.id === queuedProduct.id) ? current : [...current, { product: queuedProduct, quantity: 1 }]);
-        setIsCartOpen(true);
-      }
-      const params = new URLSearchParams(searchParams.toString());
-      params.delete("addToCart");
-      const query = params.toString();
-      router.replace(query ? `/shop?${query}` : "/shop", { scroll: false });
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("addToCart") !== queuedProduct.id) return;
+      url.searchParams.delete("addToCart");
+      window.history.replaceState(null, "", url);
+      handleAddToCart(queuedProduct);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [queuedProduct, router, searchParams]);
+  }, [handleAddToCart, queuedProduct]);
 
   const setSearchTerm = (term: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -72,38 +87,17 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
     router.replace(query ? `/shop?${query}` : "/shop", { scroll: false });
   };
 
-  const handleAddToCart = (product: Product) => {
-    if (!canCheckout || !product.catalogId || product.stock < 1) return;
-    setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: Math.min(item.product.stock, 20, item.quantity + 1) }
-            : item,
-        );
-      }
-      return [...prev, { product, quantity: 1 }];
-    });
-    setIsCartOpen(true);
-  };
-
   const handleUpdateQty = (id: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((item) => {
-          if (item.product.id === id) {
-            const nextQty = Math.min(item.product.stock, 20, item.quantity + delta);
-            return { ...item, quantity: nextQty };
-          }
-          return item;
-        })
-        .filter((item) => item.quantity > 0),
+    writeCart(resolveCart(readCart())
+      .map((item) => item.product.id === id
+        ? { ...item, quantity: Math.min(item.product.stock, 20, item.quantity + delta) }
+        : item)
+      .filter((item) => item.quantity > 0),
     );
   };
 
   const handleRemoveFromCart = (id: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== id));
+    writeCart(resolveCart(readCart()).filter((item) => item.product.id !== id));
   };
 
   const filteredProducts = displayedProducts.filter((p) => {
@@ -139,13 +133,13 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
 
           <div className="flex items-center gap-4">
             {/* Search */}
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 md:flex-none">
               <input
                 type="text"
                 placeholder="Search components..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="bg-zinc-900 border border-yellow-500/20 text-white rounded-xl py-2.5 pl-10 pr-4 focus:outline-none focus:border-yellow-500 transition w-64 text-sm"
+                className="bg-zinc-900 border border-yellow-500/20 text-white rounded-xl py-2.5 pl-10 pr-4 focus:outline-none focus:border-yellow-500 transition w-full text-sm md:w-64"
               />
               <Search
                 className="absolute left-3 top-3 text-gray-500"
@@ -153,9 +147,9 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
               />
             </div>
 
-            {canCheckout && <button aria-label="Open shopping cart"
+            {cartEnabled && <button type="button" aria-label="Open shopping cart"
               onClick={() => setIsCartOpen(true)}
-              className="relative bg-yellow-500 text-black p-3 rounded-xl hover:bg-yellow-400 transition shadow-[0_0_15px_rgba(234,179,8,0.2)] flex items-center gap-2 font-bold"
+              className="relative bg-yellow-500 text-black p-3 rounded-xl hover:bg-yellow-400 transition shadow-[0_0_15px_rgba(234,179,8,0.2)] flex shrink-0 items-center gap-2 font-bold"
             >
               <ShoppingCart size={18} />
               {cartCount > 0 && (
@@ -287,14 +281,14 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                           <span
                             className={`text-xs font-bold ${product.stock > 15 ? "text-emerald-500" : "text-amber-500"}`}
                           >
-                            {!product.catalogId ? "Enquire" : product.stock > 15
+                            {!product.catalogId ? "On request" : product.stock === 0 ? "Out of stock" : product.stock > 15
                               ? "In Stock"
                               : `Only ${product.stock} left`}
                           </span>
                         </div>
                       </div>
 
-                      {canCheckout && product.catalogId && product.stock > 0 ? <button
+                      {canAddToCart(features, product) ? <button type="button"
                         onClick={() => handleAddToCart(product)}
                         className="w-full bg-zinc-900 hover:bg-yellow-500 hover:text-black border border-yellow-500/30 hover:border-yellow-500 font-bold py-2 px-4 rounded-xl text-sm transition duration-300 flex items-center justify-center gap-2"
                       >
@@ -317,7 +311,7 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
         </div>
 
         {/* SLIDING CART SIDEBAR */}
-        {canCheckout && isCartOpen && (
+        {cartEnabled && isCartOpen && (
           <div className="fixed inset-0 z-50 overflow-hidden font-sans">
             <div
               className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -332,6 +326,8 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                     <span>Your Shopping Cart</span>
                   </h2>
                   <button
+                    type="button"
+                    aria-label="Close shopping cart"
                     onClick={() => setIsCartOpen(false)}
                     className="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-zinc-900 transition"
                   >
@@ -383,6 +379,8 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                                 {item.product.name}
                               </h4>
                               <button
+                                type="button"
+                                aria-label={`Remove ${item.product.name}`}
                                 onClick={() =>
                                   handleRemoveFromCart(item.product.id)
                                 }
@@ -394,10 +392,13 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                             <span className="text-xs text-gray-500 font-medium">
                               ₹{item.product.price} each
                             </span>
+                            {item.preview && <p className="text-xs text-zinc-400">Availability on request</p>}
                           </div>
                           <div className="flex justify-between items-center mt-2">
                             <div className="flex items-center gap-2.5 border border-zinc-800 bg-zinc-900/60 px-2 py-0.5 rounded-lg">
                               <button
+                                type="button"
+                                aria-label={`Decrease quantity of ${item.product.name}`}
                                 onClick={() =>
                                   handleUpdateQty(item.product.id, -1)
                                 }
@@ -409,6 +410,8 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                                 {item.quantity}
                               </span>
                               <button
+                                type="button"
+                                aria-label={`Increase quantity of ${item.product.name}`}
                                 onClick={() =>
                                   handleUpdateQty(item.product.id, 1)
                                 }
@@ -435,13 +438,12 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                         <span>Subtotal</span>
                         <span>₹{cartSubtotal}</span>
                       </div>
-                      <p className="text-xs text-gray-400">Shipping, discounts and GST are calculated when you review your order.</p>
+                      {canCheckout && <p className="text-xs text-gray-400">Shipping, discounts and GST are calculated when you review your order.</p>}
                     </div>
 
-                    <button
+                    {canCheckout ? <button type="button"
                       onClick={() => {
-                        // Save cart data to localStorage so checkout page can read it
-                        localStorage.setItem("cartItems", JSON.stringify(cart));
+                        writeCart(cart);
 
                         if (!isAuthenticated) {
                           // Set redirect flag so login/signup sends user to checkout after auth
@@ -458,7 +460,7 @@ export default function ShopClient({ displayedProducts, unavailable }: { display
                       className="w-full bg-yellow-500 text-black py-3 rounded-xl font-bold hover:bg-yellow-400 transition text-center shadow-[0_0_20px_rgba(234,179,8,0.2)] block"
                     >
                       Proceed to Checkout
-                    </button>
+                    </button> : <p className="text-sm text-zinc-400">Online checkout is currently unavailable.</p>}
                   </div>
                 )}
               </div>

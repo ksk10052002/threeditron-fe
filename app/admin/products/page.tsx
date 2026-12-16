@@ -4,6 +4,7 @@ import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Box, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { productsData } from "@/app/shop/data";
 import { AdminBadge, AdminHeading, AdminLabel, adminButton, adminField, adminPanel, adminPrimary, formatInr } from "../admin-ui";
 
 type Product = {
@@ -39,15 +40,37 @@ const emptyForm = {
   isPublished: true,
 };
 
+type ProductInput = Omit<Product, "id" | "description"> & { description?: string; images?: string[] };
+
+async function createProduct(product: ProductInput) {
+  const response = await fetch("/api/admin/products", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(product),
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.error || "Unable to create the product.");
+  }
+}
+
+function missingBundledProducts(products: Product[]) {
+  const slugs = new Set(products.map(({ slug }) => slug));
+  const names = new Set(products.map(({ name }) => name.trim().toLowerCase()));
+  return productsData.filter(({ id, name }) => !slugs.has(id) && !names.has(name.trim().toLowerCase()));
+}
+
 export default function AdminProductsPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [form, setForm] = useState(emptyForm);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [listMessage, setListMessage] = useState("");
   const [message, setMessage] = useState("");
+  const [publishMessage, setPublishMessage] = useState("");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("");
 
@@ -58,8 +81,10 @@ export default function AdminProductsPage() {
       const data = await response.json();
       if (!response.ok || !Array.isArray(data)) throw new Error(data.error || "Unable to load products.");
       setProducts(data);
+      return data as Product[];
     } catch (error) {
       setListMessage(error instanceof Error ? error.message : "Unable to load products.");
+      return null;
     } finally {
       setIsLoading(false);
     }
@@ -103,19 +128,13 @@ export default function AdminProductsPage() {
     setMessage("");
 
     try {
-      const response = await fetch("/api/admin/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...form,
-          slug: form.slug || createSlug(form.name),
-          price: Number(form.price),
-          stock: Number(form.stock),
-          specs: form.specs.split("\n").map((spec) => spec.trim()).filter(Boolean),
-        }),
+      await createProduct({
+        ...form,
+        slug: form.slug || createSlug(form.name),
+        price: Number(form.price),
+        stock: Number(form.stock),
+        specs: form.specs.split("\n").map((spec) => spec.trim()).filter(Boolean),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to create the product.");
       setForm(emptyForm);
       setMessage("Product created.");
       await loadProducts();
@@ -123,6 +142,30 @@ export default function AdminProductsPage() {
       setMessage(error instanceof Error ? error.message : "Unable to create the product.");
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const publishBundledProducts = async () => {
+    setIsPublishing(true);
+    setPublishMessage("");
+    let published = 0;
+    let currentName = "";
+    try {
+      const inventory = await loadProducts();
+      if (!inventory) throw new Error("Refresh the inventory and try again.");
+      for (const { id, name, category, price, stock, description, specs } of missingBundledProducts(inventory)) {
+        currentName = name;
+        await createProduct({ slug: id, name, category, price, stock, description, specs, isPublished: true });
+        published++;
+      }
+      setPublishMessage(published ? `Published ${published} ${published === 1 ? "product" : "products"} in the shop.` : "All bundled products are already in the inventory.");
+    } catch (error) {
+      const progress = published ? `Published ${published}. ` : "";
+      const failure = currentName ? `Could not publish ${currentName}. ` : "";
+      setPublishMessage(progress + failure + (error instanceof Error ? error.message : "Try again."));
+    } finally {
+      await loadProducts();
+      setIsPublishing(false);
     }
   };
 
@@ -149,6 +192,7 @@ export default function AdminProductsPage() {
   };
 
   const keyword = query.trim().toLowerCase();
+  const missingCount = missingBundledProducts(products).length;
   const visible = products.filter((product) => (!category || product.category === category) &&
     [product.name, product.slug].some((text) => text.toLowerCase().includes(keyword)));
 
@@ -158,6 +202,11 @@ export default function AdminProductsPage() {
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
           <div className={`${adminPanel} min-w-0 p-4 sm:p-5`}>
             <h2 className="text-lg font-semibold">Inventory <span className="ml-1 text-sm font-normal text-zinc-400">{isLoading ? "" : products.length}</span></h2>
+            {(isPublishing || (!isLoading && missingCount > 0)) && <button type="button" onClick={() => void publishBundledProducts()}
+              disabled={isPublishing || isSaving || deletingId !== null} className={`${adminButton} mt-3`}>
+              {isPublishing ? "Publishing products…" : `Publish ${missingCount} bundled ${missingCount === 1 ? "product" : "products"}`}
+            </button>}
+            {publishMessage && <p role="status" className="mt-3 text-sm text-yellow-300">{publishMessage}</p>}
             <div className="mt-4 grid gap-2 min-[430px]:grid-cols-[minmax(0,1fr)_155px]">
               <label className="relative"><span className="sr-only">Search products</span><Search size={16} className="pointer-events-none absolute top-3 left-3 text-zinc-500" />
                 <input className={`${adminField} pl-9`} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search products" />
@@ -189,7 +238,7 @@ export default function AdminProductsPage() {
                       >
                         <Pencil size={14} />
                       </Link>
-                      <button type="button" disabled={deletingId !== null} onClick={() => void deleteProduct(product)} aria-label={`Delete ${product.name}`} className={`${adminButton} text-red-300 hover:bg-red-400/10`}>
+                      <button type="button" disabled={isPublishing || deletingId !== null} onClick={() => void deleteProduct(product)} aria-label={`Delete ${product.name}`} className={`${adminButton} text-red-300 hover:bg-red-400/10`}>
                         {deletingId === product.id ? "…" : <Trash2 size={14} />}
                       </button>
                     </div>
@@ -223,7 +272,7 @@ export default function AdminProductsPage() {
                 <input type="checkbox" checked={form.isPublished} onChange={(event) => setForm({ ...form, isPublished: event.target.checked })} className="accent-yellow-500" />
                 Publish in Shop after saving
               </label>
-              <button disabled={isSaving || isUploading} className={`${adminPrimary} w-full`}>
+              <button disabled={isPublishing || isSaving || isUploading} className={`${adminPrimary} w-full`}>
                 {isSaving ? "Saving…" : "Create product"}
               </button>
               {message && <p role="status" className="text-sm text-yellow-300">{message}</p>}

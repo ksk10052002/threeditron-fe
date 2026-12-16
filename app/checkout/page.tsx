@@ -2,13 +2,13 @@
 
 import { useAuth } from "@/app/context/AuthContext";
 import { gstStates } from "@/lib/india-states";
+import { emptyCart, parseCart, readCart, subscribeToCart, writeCart } from "@/lib/cart-storage";
 import type { CheckoutIntent } from "@/lib/checkout-server";
 import Script from "next/script";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 
-type CartItem = { product: { id: string; catalogId?: string; name: string; price: number }; quantity: number };
 type PaymentCallback = { razorpay_payment_id: string; razorpay_order_id: string; razorpay_signature: string };
 type PreparedCheckout = CheckoutIntent & { keyId: string; gatewayOrderId: string };
 type CheckoutOptions = {
@@ -23,26 +23,13 @@ declare global {
 }
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(paise / 100);
-const subscribeToCart = (listener: () => void) => {
-  window.addEventListener("storage", listener);
-  return () => window.removeEventListener("storage", listener);
-};
-const readCart = () => {
-  try { return localStorage.getItem("cartItems") ?? "[]"; } catch { return "[]"; }
-};
-const emptyCart = () => "[]";
 
 export default function Checkout() {
   const { isAuthenticated, authChecked, user } = useAuth();
   const router = useRouter();
   const key = useRef<{ id: string; payload: string } | null>(null);
   const storedCart = useSyncExternalStore(subscribeToCart, readCart, emptyCart);
-  const cartItems = useMemo<CartItem[]>(() => {
-    try {
-      const items = JSON.parse(storedCart);
-      return Array.isArray(items) ? items.filter((item) => typeof item?.product?.id === "string" && Number.isInteger(item.quantity)) : [];
-    } catch { return []; }
-  }, [storedCart]);
+  const cartItems = useMemo(() => parseCart(storedCart).filter((item) => !item.preview), [storedCart]);
   const [checkout, setCheckout] = useState<PreparedCheckout | null>(null);
   const [opening, setOpening] = useState(false);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -111,7 +98,7 @@ export default function Checkout() {
             const result = await response.json();
             if (response.ok && result.status === "confirmed") {
               localStorage.removeItem("cartTotal");
-              localStorage.removeItem("cartItems");
+              writeCart([]);
               toast.success("Purchase confirmed!", { id: result.orderNumber });
               router.push("/checkout/success");
             }
